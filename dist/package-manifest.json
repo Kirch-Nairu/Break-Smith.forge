@@ -2,11 +2,12 @@
   "product": "Kirion Break Smith",
   "version": "1.0.0-rc.1",
   "package_file": "kirion-break-smith-1.0.0-rc.1.zip",
-  "package_bytes": 38494,
-  "package_sha256": "f26a68757795e3f95369781070a3de55203c4146b09e26204410b12222275649",
-  "source_commit_sha": "00b0100aafc999b04750446e43856065edf18580",
+  "package_bytes": 41331,
+  "package_sha256": "622f3255f13f5e514bf5355041e4c2794dc0de6f4aa18fe5aeccc10a79322a2a",
+  "source_commit_sha": "f40f852317617b4d4a29bcc30d49e9ede0181cee",
   "source_branch": "KIRCH-BREAK-SMITH-R1-COMMERCIALIZATION",
-  "break_smith_tree_sha": "0f25d8abd1e36ade87924f3b9117df8c4be4852a",
+  "break_smith_tree_sha": "2e536bd68122ef3eced6d65f563b0ea7dde07620",
+  "working_tree_dirty": false,
   "file_count": 12,
   "files": [
     {
@@ -41,8 +42,8 @@
     },
     {
       "path": "break-smith/references/execution-contract.md",
-      "bytes": 9843,
-      "sha256": "241f2b4de3942ecbe7bbdbed89ca836e9674ecb3b589ef22b0bc9216e222e4ed"
+      "bytes": 10887,
+      "sha256": "3d9e21acfc54400ae29f5563f858def77a496b313dafefaa45759ccd928c035e"
     },
     {
       "path": "break-smith/references/failure-taxonomy.md",
@@ -51,13 +52,13 @@
     },
     {
       "path": "break-smith/scripts/validate_break_mission.py",
-      "bytes": 52662,
-      "sha256": "2ffef0efa3ac625bb7c52a6ee363bb44afa3919a59db76e04f631c634f8622cf"
+      "bytes": 62499,
+      "sha256": "40bda2df5913b5e426ea1d911fbf07a869650423f9ad87298031ed918f2ee2cc"
     },
     {
       "path": "break-smith/templates/adversarial-test-plan.md",
-      "bytes": 2554,
-      "sha256": "0e140f31028499a2c2cff634af85500404c12f3c9151d84beed6aaf3ee922ee7"
+      "bytes": 2767,
+      "sha256": "c9b03205ff6e2967cb72c73fd963e0800c5acfdb07e0e4314eda6d83dbaa5233"
     },
     {
       "path": "break-smith/templates/defect-evidence.md",

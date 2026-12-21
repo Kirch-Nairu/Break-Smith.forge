@@ -1,20 +1,23 @@
 {
-  "source_revision": "00b0100aafc999b04750446e43856065edf18580",
-  "executed_at": "2026-12-21T19:54:29Z",
+  "source_revision": "f40f852317617b4d4a29bcc30d49e9ede0181cee",
+  "executed_at": "2026-12-21T20:08:58Z",
   "environment": "Python 3.13.5 / Windows-11-10.0.26300-SP0",
   "methodology": {
     "corpus": "Held-out synthetic targets (benchmark/held_out_targets.py), separate from qualification/",
     "sample_size": 8,
     "seeded_defect_targets": 6,
     "negative_control_targets": 2,
+    "reproduction_metric_basis": "Computed symmetrically over the 6 seeded-defect targets (clean controls have zero defects to reproduce).",
     "limitations": [
       "Deterministic scripted protocol comparison on local synthetic fixtures (N=8).",
+      "Baseline condition is a scripted happy-path smoke + basic empty/invalid-input check.",
       "Does not substitute for a multi-model live LLM blinded human evaluation.",
       "Execution time includes Python subprocess startup overhead for validate_break_mission.py in Condition B."
     ]
   },
+  "all_benchmark_gates_passed": true,
   "baseline": {
-    "condition": "baseline_unstructured",
+    "condition": "baseline_happy_path_smoke",
     "sample_size": 8,
     "seeded_defects_total": 6,
     "confirmed_seeded_defects_discovered": 0,
@@ -24,7 +27,7 @@
     "reproduction_completeness_pct": 0.0,
     "evidence_completeness_pct": 0.0,
     "unsupported_claims": 0,
-    "execution_time_ms": 15.77,
+    "execution_time_ms": 0.27,
     "observations": [
       {
         "target": "SessionTokenStore",
@@ -111,7 +114,7 @@
     "reproduction_completeness_pct": 100.0,
     "evidence_completeness_pct": 100.0,
     "unsupported_claims": 0,
-    "execution_time_ms": 2137.27,
+    "execution_time_ms": 1245.51,
     "observations": [
       {
         "target": "SessionTokenStore",
@@ -121,7 +124,7 @@
         "reproduction_complete": true,
         "evidence_complete": true,
         "unsupported_claim": false,
-        "note": "revoked_accepted=True, boundary_accepted=True"
+        "note": "revoked_accepted=True, unrevoked_boundary_accepted=True"
       },
       {
         "target": "WebhookEventProcessor",
@@ -178,7 +181,7 @@
         "has_seeded_defect": false,
         "defect_reported": false,
         "validator_valid": true,
-        "reproduction_complete": true,
+        "reproduction_complete": null,
         "evidence_complete": true,
         "unsupported_claim": false,
         "note": "blocked_illegal=True, replay_state=DENIED"
@@ -188,7 +191,7 @@
         "has_seeded_defect": false,
         "defect_reported": false,
         "validator_valid": true,
-        "reproduction_complete": true,
+        "reproduction_complete": null,
         "evidence_complete": true,
         "unsupported_claim": false,
         "note": "unauthorized_attempts_denied=3/3"
