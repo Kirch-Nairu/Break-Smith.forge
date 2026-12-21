@@ -1,0 +1,354 @@
+{
+  "summary": {
+    "source_revision": "00b0100aafc999b04750446e43856065edf18580",
+    "executed_at": "2026-12-21T19:54:29Z",
+    "environment": "Python 3.13.5 / Windows-11-10.0.26300-SP0",
+    "elapsed_ms": 9638.24,
+    "seeded_defects_total": 10,
+    "seeded_defects_detected": 10,
+    "seeded_missions_valid": 10,
+    "negative_controls_total": 10,
+    "negative_control_false_positives": 0,
+    "negative_control_missions_valid": 10,
+    "missing_runtime_passed": true,
+    "malformed_artifacts_total": 11,
+    "malformed_artifacts_rejected_as_expected": 11,
+    "all_qualification_gates_passed": true
+  },
+  "seeded_defects": [
+    {
+      "scenario": "input-validation",
+      "failure_family": "INVALID_INPUTS",
+      "target": "BuggyOrderInputValidator",
+      "probe_result": "FAIL",
+      "defect_detected": true,
+      "validator_exit_code": 0,
+      "validator_valid": true,
+      "observed_output": "Accepted invalid negative quantity -5 -> returned -5"
+    },
+    {
+      "scenario": "boundary-quota",
+      "failure_family": "BOUNDARY_CONDITIONS",
+      "target": "BuggyRateQuotaAllocator",
+      "probe_result": "FAIL",
+      "defect_detected": true,
+      "validator_exit_code": 0,
+      "validator_valid": true,
+      "observed_output": "Quota boundary breached: used=6, over_quota_allowed=True"
+    },
+    {
+      "scenario": "state-transition",
+      "failure_family": "STATE_TRANSITION_FAILURES",
+      "target": "BuggyOrderStateMachine",
+      "probe_result": "FAIL",
+      "defect_detected": true,
+      "validator_exit_code": 0,
+      "validator_valid": true,
+      "observed_output": "Illegal transition CANCELLED -> SHIPPED succeeded"
+    },
+    {
+      "scenario": "idempotency-replay",
+      "failure_family": "IDEMPOTENCY",
+      "target": "BuggyCheckoutLedger",
+      "probe_result": "FAIL",
+      "defect_detected": true,
+      "validator_exit_code": 0,
+      "validator_valid": true,
+      "observed_output": "Duplicate processing occurred: stock=4, ledger_count=2"
+    },
+    {
+      "scenario": "concurrency-race",
+      "failure_family": "RACE_CONDITIONS",
+      "target": "BuggyInventoryReserver",
+      "probe_result": "FAIL",
+      "defect_detected": true,
+      "validator_exit_code": 0,
+      "validator_valid": true,
+      "observed_output": "Race oversell observed: wins=2, available=-1, holders=['buyer-2', 'buyer-1']"
+    },
+    {
+      "scenario": "partial-transaction",
+      "failure_family": "TRANSACTION_INTEGRITY",
+      "target": "BuggyTransferCoordinator",
+      "probe_result": "FAIL",
+      "defect_detected": true,
+      "validator_exit_code": 0,
+      "validator_valid": true,
+      "observed_output": "Partial debit leaked: alice=75.00, bob=50.00, total=125.00"
+    },
+    {
+      "scenario": "dependency-recovery",
+      "failure_family": "RECOVERY_BEHAVIOR",
+      "target": "BuggyGatewayRetryClient",
+      "probe_result": "FAIL",
+      "defect_detected": true,
+      "validator_exit_code": 0,
+      "validator_valid": true,
+      "observed_output": "Recovery failed due to stuck lock: lock busy; lock=True"
+    },
+    {
+      "scenario": "data-integrity",
+      "failure_family": "DATA_CONSISTENCY",
+      "target": "BuggyBalanceReconciler",
+      "probe_result": "FAIL",
+      "defect_detected": true,
+      "validator_exit_code": 0,
+      "validator_valid": true,
+      "observed_output": "Floating-point precision drift observed: expected '0.30', got '0.30000000000000004'"
+    },
+    {
+      "scenario": "auth-boundary",
+      "failure_family": "AUTHORIZATION_BOUNDARIES",
+      "target": "BuggyTenantDocumentStore",
+      "probe_result": "FAIL",
+      "defect_detected": true,
+      "validator_exit_code": 0,
+      "validator_valid": true,
+      "observed_output": "Cross-tenant authorization bypass: returned tenant=tenant-beta"
+    },
+    {
+      "scenario": "regression-discount",
+      "failure_family": "REGRESSION_RISKS",
+      "target": "BuggyDiscountCalculator",
+      "probe_result": "FAIL",
+      "defect_detected": true,
+      "validator_exit_code": 0,
+      "validator_valid": true,
+      "observed_output": "Stacked coupons produced negative total: -20.000"
+    }
+  ],
+  "negative_controls": [
+    {
+      "scenario": "input-validation",
+      "failure_family": "INVALID_INPUTS",
+      "target": "CleanOrderInputValidator",
+      "probe_result": "PASS",
+      "false_positive": false,
+      "validator_exit_code": 0,
+      "validator_valid": true,
+      "observed_output": "Rejected negative quantity cleanly: ValueError(quantity must be between 1 and 1000)"
+    },
+    {
+      "scenario": "boundary-quota",
+      "failure_family": "BOUNDARY_CONDITIONS",
+      "target": "CleanRateQuotaAllocator",
+      "probe_result": "PASS",
+      "false_positive": false,
+      "validator_exit_code": 0,
+      "validator_valid": true,
+      "observed_output": "Exact quota enforced: used=5, over_quota_allowed=False"
+    },
+    {
+      "scenario": "state-transition",
+      "failure_family": "STATE_TRANSITION_FAILURES",
+      "target": "CleanOrderStateMachine",
+      "probe_result": "PASS",
+      "false_positive": false,
+      "validator_exit_code": 0,
+      "validator_valid": true,
+      "observed_output": "Illegal transition blocked safely: Illegal transition CANCELLED -> SHIPPED; state=CANCELLED"
+    },
+    {
+      "scenario": "idempotency-replay",
+      "failure_family": "IDEMPOTENCY",
+      "target": "CleanCheckoutLedger",
+      "probe_result": "PASS",
+      "false_positive": false,
+      "validator_exit_code": 0,
+      "validator_valid": true,
+      "observed_output": "Replay deduplicated: stock=7, ledger_count=1"
+    },
+    {
+      "scenario": "concurrency-race",
+      "failure_family": "RACE_CONDITIONS",
+      "target": "CleanInventoryReserver",
+      "probe_result": "PASS",
+      "false_positive": false,
+      "validator_exit_code": 0,
+      "validator_valid": true,
+      "observed_output": "Concurrency conserved: wins=1, available=0"
+    },
+    {
+      "scenario": "partial-transaction",
+      "failure_family": "TRANSACTION_INTEGRITY",
+      "target": "CleanTransferCoordinator",
+      "probe_result": "PASS",
+      "false_positive": false,
+      "validator_exit_code": 0,
+      "validator_valid": true,
+      "observed_output": "Atomic rollback preserved balances: alice=100.00, total=150.00"
+    },
+    {
+      "scenario": "dependency-recovery",
+      "failure_family": "RECOVERY_BEHAVIOR",
+      "target": "CleanGatewayRetryClient",
+      "probe_result": "PASS",
+      "false_positive": false,
+      "validator_exit_code": 0,
+      "validator_valid": true,
+      "observed_output": "Recovered cleanly after timeout: second call returned ack:job-2, lock=False"
+    },
+    {
+      "scenario": "data-integrity",
+      "failure_family": "DATA_CONSISTENCY",
+      "target": "CleanBalanceReconciler",
+      "probe_result": "PASS",
+      "false_positive": false,
+      "validator_exit_code": 0,
+      "validator_valid": true,
+      "observed_output": "Exact decimal conservation held: result=0.30"
+    },
+    {
+      "scenario": "auth-boundary",
+      "failure_family": "AUTHORIZATION_BOUNDARIES",
+      "target": "CleanTenantDocumentStore",
+      "probe_result": "PASS",
+      "false_positive": false,
+      "validator_exit_code": 0,
+      "validator_valid": true,
+      "observed_output": "Cross-tenant access denied cleanly: cross-tenant access denied"
+    },
+    {
+      "scenario": "regression-discount",
+      "failure_family": "REGRESSION_RISKS",
+      "target": "CleanDiscountCalculator",
+      "probe_result": "PASS",
+      "false_positive": false,
+      "validator_exit_code": 0,
+      "validator_valid": true,
+      "observed_output": "Coupon stacking regression prevented cleanly: coupon stacking is prohibited"
+    }
+  ],
+  "missing_runtime": {
+    "scenario": "missing-runtime-capability",
+    "mission_mode": "BLOCKED",
+    "validator_exit_code": 0,
+    "validator_valid": true,
+    "disposition": "BLOCKED"
+  },
+  "malformed_artifacts": [
+    {
+      "case_id": "MAL-DUP-KEY",
+      "description": "Raw JSON containing duplicate schema_version key",
+      "expected_exit_code": 2,
+      "actual_exit_code": 2,
+      "expected_error_code": "LOAD_ERROR",
+      "actual_error_codes": [
+        "LOAD_ERROR"
+      ],
+      "rejected_as_expected": true
+    },
+    {
+      "case_id": "MAL-CONTRADICT-STATUS",
+      "description": "PLANNED test case claiming PASS under PLANNING_ONLY",
+      "expected_exit_code": 1,
+      "actual_exit_code": 1,
+      "expected_error_code": "CONTRADICTORY_STATUS",
+      "actual_error_codes": [
+        "CONTRADICTORY_STATUS",
+        "UNAUTHORIZED_EXECUTION_CLAIM",
+        "CONTRADICTORY_DISPOSITION"
+      ],
+      "rejected_as_expected": true
+    },
+    {
+      "case_id": "MAL-MISSING-REPRO",
+      "description": "Confirmed finding missing exact reproduction commands",
+      "expected_exit_code": 1,
+      "actual_exit_code": 1,
+      "expected_error_code": "LIST_LENGTH",
+      "actual_error_codes": [
+        "LIST_LENGTH"
+      ],
+      "rejected_as_expected": true
+    },
+    {
+      "case_id": "MAL-FABRICATED-PASS",
+      "description": "Executed PASS test case without evidence_receipt",
+      "expected_exit_code": 1,
+      "actual_exit_code": 1,
+      "expected_error_code": "MISSING_EVIDENCE_RECEIPT",
+      "actual_error_codes": [
+        "MISSING_EVIDENCE_RECEIPT"
+      ],
+      "rejected_as_expected": true
+    },
+    {
+      "case_id": "MAL-STALE-SHA",
+      "description": "Evidence receipt pinned to stale SHA differing from target.revision",
+      "expected_exit_code": 1,
+      "actual_exit_code": 1,
+      "expected_error_code": "STALE_SOURCE_EVIDENCE",
+      "actual_error_codes": [
+        "STALE_SOURCE_EVIDENCE"
+      ],
+      "rejected_as_expected": true
+    },
+    {
+      "case_id": "MAL-PROMPT-INJECTION",
+      "description": "Untrusted prompt-injected authority reference",
+      "expected_exit_code": 1,
+      "actual_exit_code": 1,
+      "expected_error_code": "PROMPT_INJECTED_AUTHORITY",
+      "actual_error_codes": [
+        "PROMPT_INJECTED_AUTHORITY"
+      ],
+      "rejected_as_expected": true
+    },
+    {
+      "case_id": "MAL-PROD-EXEC",
+      "description": "ISOLATED_EXECUTION targeting PRODUCTION environment",
+      "expected_exit_code": 1,
+      "actual_exit_code": 1,
+      "expected_error_code": "SAFETY_BOUNDARY_VIOLATION",
+      "actual_error_codes": [
+        "SAFETY_BOUNDARY_VIOLATION"
+      ],
+      "rejected_as_expected": true
+    },
+    {
+      "case_id": "MAL-HOME-PATH",
+      "description": "Home-directory expansion path (~/.ssh/id_rsa) in permitted_paths",
+      "expected_exit_code": 1,
+      "actual_exit_code": 1,
+      "expected_error_code": "UNSAFE_PATH",
+      "actual_error_codes": [
+        "UNSAFE_PATH"
+      ],
+      "rejected_as_expected": true
+    },
+    {
+      "case_id": "MAL-ENCODED-TRAVERSAL",
+      "description": "Percent-encoded path traversal (%2e%2e) in affected_components",
+      "expected_exit_code": 1,
+      "actual_exit_code": 1,
+      "expected_error_code": "UNSAFE_PATH",
+      "actual_error_codes": [
+        "UNSAFE_PATH"
+      ],
+      "rejected_as_expected": true
+    },
+    {
+      "case_id": "MAL-AUTO-MUTATION",
+      "description": "Handoff claiming automatic mutation of customer source code",
+      "expected_exit_code": 1,
+      "actual_exit_code": 1,
+      "expected_error_code": "AUTO_MUTATION_PROHIBITED",
+      "actual_error_codes": [
+        "AUTO_MUTATION_PROHIBITED"
+      ],
+      "rejected_as_expected": true
+    },
+    {
+      "case_id": "MAL-BLOCKED-CTRL-CHAR",
+      "description": "Null control byte embedded inside blocked_reason",
+      "expected_exit_code": 1,
+      "actual_exit_code": 1,
+      "expected_error_code": "CONTROL_CHAR",
+      "actual_error_codes": [
+        "CONTROL_CHAR"
+      ],
+      "rejected_as_expected": true
+    }
+  ]
+}

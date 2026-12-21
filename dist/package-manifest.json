@@ -1,0 +1,73 @@
+{
+  "product": "Kirion Break Smith",
+  "version": "1.0.0-rc.1",
+  "package_file": "kirion-break-smith-1.0.0-rc.1.zip",
+  "package_bytes": 38494,
+  "package_sha256": "f26a68757795e3f95369781070a3de55203c4146b09e26204410b12222275649",
+  "source_commit_sha": "00b0100aafc999b04750446e43856065edf18580",
+  "source_branch": "KIRCH-BREAK-SMITH-R1-COMMERCIALIZATION",
+  "break_smith_tree_sha": "0f25d8abd1e36ade87924f3b9117df8c4be4852a",
+  "file_count": 12,
+  "files": [
+    {
+      "path": "break-smith/LICENSE.txt",
+      "bytes": 587,
+      "sha256": "9255e50e90c4ee0d03b206e1396749e90164972f3ff7329b8119c9ed9db67ea4"
+    },
+    {
+      "path": "break-smith/README.md",
+      "bytes": 5732,
+      "sha256": "cc53b87ddc8288fe7b2efec6fab207f2c6604398b8ddc55ff3bc891028a0573f"
+    },
+    {
+      "path": "break-smith/SKILL.md",
+      "bytes": 12368,
+      "sha256": "045c4f01bc40f57f80520c3a23a9f858aaadbd6d4f7399d55dfbb56689dead73"
+    },
+    {
+      "path": "break-smith/examples/sample-break-mission.json",
+      "bytes": 11524,
+      "sha256": "2923203747bb425b4afe39f52c6b605078ecd583ca88729ba1323b96baacf436"
+    },
+    {
+      "path": "break-smith/examples/sample-planning-only-mission.json",
+      "bytes": 4165,
+      "sha256": "67cd9d82a54aab96c676dc78b1bde456be36ddc4603284247bf38f56639a80a1"
+    },
+    {
+      "path": "break-smith/references/demonstrations.md",
+      "bytes": 5017,
+      "sha256": "d8969179fa517c5cc5e7222fa682ca3e32b890c44893eff2ba0b2a721b18d5ef"
+    },
+    {
+      "path": "break-smith/references/execution-contract.md",
+      "bytes": 9843,
+      "sha256": "241f2b4de3942ecbe7bbdbed89ca836e9674ecb3b589ef22b0bc9216e222e4ed"
+    },
+    {
+      "path": "break-smith/references/failure-taxonomy.md",
+      "bytes": 7227,
+      "sha256": "86108bc21fb6c7656ac21f1433f90b055cbeadc6ad7215cdaa3528728c76a927"
+    },
+    {
+      "path": "break-smith/scripts/validate_break_mission.py",
+      "bytes": 52662,
+      "sha256": "2ffef0efa3ac625bb7c52a6ee363bb44afa3919a59db76e04f631c634f8622cf"
+    },
+    {
+      "path": "break-smith/templates/adversarial-test-plan.md",
+      "bytes": 2554,
+      "sha256": "0e140f31028499a2c2cff634af85500404c12f3c9151d84beed6aaf3ee922ee7"
+    },
+    {
+      "path": "break-smith/templates/defect-evidence.md",
+      "bytes": 1548,
+      "sha256": "aebdbbc678aa71fc1a318a6282e07fe53c5086e6fc188ea989388f548d355667"
+    },
+    {
+      "path": "break-smith/templates/regression-handoff.md",
+      "bytes": 1588,
+      "sha256": "e8d5225e28c6bb9468886750735afe3b7dc46d070c401924f4ed3d75ab70a363"
+    }
+  ]
+}
