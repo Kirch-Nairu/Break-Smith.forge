@@ -31,4 +31,23 @@
 - Hardened `verify_package.py` to open ZIP from hashed in-memory `io.BytesIO(raw)` (zero TOCTOU), fail closed on `git_tree_custody`, reject duplicate manifest entries / empty `.sha256` / mismatched `package_bytes` or `package_file`, track actual extracted total bytes, and expand `FORBIDDEN_PATTERNS` to cover `[A-Za-z]:[/\\]Users[/\\]`, space-separated internal names, and all `PRIVATE KEY` variants.
 - Renamed `test_rejects_path_traversal_and_council_bypass_vectors` -> `test_rejects_unsafe_relative_path_vectors` (clearing the OperationForge semantic naming violation).
 - Made concurrency & race qualification probes 100% target-blind (shared `start_barrier` + `0.08s` `overlap_barrier` catching `BrokenBarrierError`), guarded `git` `OSError`, required `--target` with `--mode`, aligned baseline `reproduction_complete: None` for clean controls, and added historical banners to `docs/roadmap.md` and `docs/worked-examples.md`.
-- Verified `34/34` unit/red-team tests (`1.277s`), `13/13` qualification families + `19/19` malformed artifacts (`QUAL_EXIT=0`), `N=8` held-out benchmark (`BENCH_EXIT=0`), deterministic ZIP rebuild (`41,592` bytes, SHA-256 `80e777cf87dc78b4521e0cf7c2e4a10b83d237cac1433bd939d60b44f4887825`), and `11/11` `python -O scripts/verify_package.py` checks.
+- Verified `34/34` unit/red-team tests (`1.277s`), `13/13` qualification families + `19/19` malformed artifacts (`QUAL_EXIT=0`), `N=8` held-out benchmark (`BENCH_EXIT=0`), deterministic ZIP rebuild (`41,592` bytes, SHA-256 `80e777cf87dc78b4521e0cf7c2e4a10b83d237cac1433bd939d60b44f4887825`, `HEAD:break-smith` `e8930e3d7f99e1c0c6e174e7a562263d89a71bb6`), and `11/11` `python -O scripts/verify_package.py` checks at `cb7f78f32144500bcce40cf8260bd16da68ce5db`.
+
+## Round 3 — Fresh-Context Final Verification of `cb7f78f32144500bcce40cf8260bd16da68ce5db`
+
+| Seat | Role | Verdict | Summary |
+|---|---|---|---|
+| Seat 1 | Antigravity-Nox Final Verifier (`4564b84d`) | `PASS_WITH_NO_BLOCKERS` | `0 P0`, `0 P1`, `0 P2`; all 4 Round 2 Nox findings, semantic naming, `build_package.py` fail-closed guards, and exact cross-document/manifest parity verified. |
+| Seat 2 | Security Final Verifier (`31dc091a`) | `FIX_REQUIRED` | Verified R2-P1-1, R2-P1-3, R2-P1-4, R2-P2-1, R2-P2-2, R2-P2-3 fixed; caught 1 remaining P1 (`verify_package.py` skipped `git_tree_custody` when `git` unavailable and accepted non-SHA40 `source_commit_sha`) + 2 P2 (`_is_unverified_placeholder` missed `*`, `` ` ``, `,`, em-dash; `build_package.py` discarded `_ok_head`/`_ok_branch`/`_ok_tree`). |
+
+### Final Seal Rebuild (`dc8345fcd4c50407e027ebb7188e87cb24062545`)
+- Enforced fail-closed `git_tree_custody` in `scripts/verify_package.py` (with explicit `--skip-git-custody` CLI opt-out), strict `SHA40_RE` validation for `source_commit_sha` and `break_smith_tree_sha`, ZIP file size pre-check before reading bytes, and exact 1-or-2 field `.sha256` sidecar validation.
+- Aligned leading/trailing/delimiter punctuation sets in `_is_unverified_placeholder()` (`*`, `` ` ``, `,`, `\u2013`, `\u2014`) with 5 new regression cases in `tests/test_validate_break_mission.py`.
+- Enforced fail-closed git `HEAD`/branch/tree verification in `scripts/build_package.py` plus Python 3.11 Windows reparse-tag junction fallback.
+- Final verified receipts on `dc8345fcd4c50407e027ebb7188e87cb24062545` (`HEAD:break-smith` = `3c6a6c1c731e25047eed85d13c035de61b5b9981`):
+  - `python -m unittest discover -s tests -v`: `34/34` passed (`1.387s`)
+  - `python qualification/run_qualification.py`: `13/13` families, `0/13` FPs, `PLANNING_ONLY` + `BLOCKED` valid, `19/19` malformed rejected (`7533.31 ms`, exit `0`)
+  - `python benchmark/run_benchmark.py`: Baseline `0/6` (`0.22 ms`) vs. Break Smith `6/6` (`1731.09 ms`, `0/2` FPs, `100.0%` symmetric repro/evidence, exit `0`)
+  - `dist/kirion-break-smith-1.0.0-rc.1.zip`: `41,600` bytes, SHA-256 `27cad3bf23d999622d619ac10fe7929737089a205d43f5eab9a375751a7e5d75`
+  - `python -O scripts/verify_package.py`: `11/11` checks passed (exit `0`).
+

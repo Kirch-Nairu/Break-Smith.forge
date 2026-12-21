@@ -1,9 +1,9 @@
 {
   "summary": {
-    "source_revision": "77cdb67383298b185e13c9e6c76d9f892a4ff2d9",
-    "executed_at": "2026-12-21T20:16:21Z",
+    "source_revision": "dc8345fcd4c50407e027ebb7188e87cb24062545",
+    "executed_at": "2026-12-21T20:22:39Z",
     "environment": "Python 3.13.5 / Windows-11-10.0.26300-SP0",
-    "elapsed_ms": 9175.57,
+    "elapsed_ms": 7533.31,
     "canonical_families_covered": 13,
     "seeded_defects_total": 13,
     "seeded_defects_detected": 13,

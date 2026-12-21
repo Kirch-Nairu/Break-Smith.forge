@@ -2,11 +2,11 @@
   "product": "Kirion Break Smith",
   "version": "1.0.0-rc.1",
   "package_file": "kirion-break-smith-1.0.0-rc.1.zip",
-  "package_bytes": 41592,
-  "package_sha256": "80e777cf87dc78b4521e0cf7c2e4a10b83d237cac1433bd939d60b44f4887825",
-  "source_commit_sha": "77cdb67383298b185e13c9e6c76d9f892a4ff2d9",
+  "package_bytes": 41600,
+  "package_sha256": "27cad3bf23d999622d619ac10fe7929737089a205d43f5eab9a375751a7e5d75",
+  "source_commit_sha": "dc8345fcd4c50407e027ebb7188e87cb24062545",
   "source_branch": "KIRCH-BREAK-SMITH-R1-COMMERCIALIZATION",
-  "break_smith_tree_sha": "e8930e3d7f99e1c0c6e174e7a562263d89a71bb6",
+  "break_smith_tree_sha": "3c6a6c1c731e25047eed85d13c035de61b5b9981",
   "working_tree_dirty": false,
   "file_count": 12,
   "files": [
@@ -52,8 +52,8 @@
     },
     {
       "path": "break-smith/scripts/validate_break_mission.py",
-      "bytes": 63396,
-      "sha256": "1ac414c34fbecf6863afbdef497f22116e440ce67c0c97682c319a00d6f785cd"
+      "bytes": 63428,
+      "sha256": "538bb3a7fc07221f055e17db816bf1b062c0600f23635e741c06b6dd9394ad90"
     },
     {
       "path": "break-smith/templates/adversarial-test-plan.md",

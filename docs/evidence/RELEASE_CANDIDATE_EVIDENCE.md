@@ -7,9 +7,9 @@
 - **Repository:** `Kirch-Nairu/Break-Smith.forge`
 - **Implementation Branch:** `KIRCH-BREAK-SMITH-R1-COMMERCIALIZATION`
 - **Foundation Base Commit:** `91d01669eb4f29d6c763cdf98fab75fa84682eb7` (`KIRCH-BREAK-SMITH-FOUNDATION`, PR #1 DRAFT untouched)
-- **Frozen Source Commit Used for Packaging:** `77cdb67383298b185e13c9e6c76d9f892a4ff2d9`
-- **Distribution Tree SHA (`HEAD:break-smith`):** `e8930e3d7f99e1c0c6e174e7a562263d89a71bb6`
-- **Note on Source vs. Wrapper Commit:** Generated reports and `dist/package-manifest.json` record frozen source commit `77cdb67383298b185e13c9e6c76d9f892a4ff2d9` because `scripts/build_package.py` fails closed on dirty working trees under `break-smith/`. The subsequent evidence/artifact wrapper commit leaves `HEAD:break-smith` byte-for-byte identical (`e8930e3d7f99e1c0c6e174e7a562263d89a71bb6`), verified by `scripts/verify_package.py`'s `git_tree_custody` check.
+- **Frozen Source Commit Used for Packaging:** `dc8345fcd4c50407e027ebb7188e87cb24062545`
+- **Distribution Tree SHA (`HEAD:break-smith`):** `3c6a6c1c731e25047eed85d13c035de61b5b9981`
+- **Note on Source vs. Wrapper Commit:** Generated reports and `dist/package-manifest.json` record frozen source commit `dc8345fcd4c50407e027ebb7188e87cb24062545` because `scripts/build_package.py` fails closed on dirty working trees under `break-smith/`. The subsequent evidence/artifact wrapper commit leaves `HEAD:break-smith` byte-for-byte identical (`3c6a6c1c731e25047eed85d13c035de61b5b9981`), verified fail-closed by `scripts/verify_package.py`'s `git_tree_custody` check.
 - **Environment:** Python `3.13.5` on `Windows-11-10.0.26300-SP0`, Git `2.55.0.windows.3`
 - **Authenticated GitHub Actor:** `Kirch-Nairu` (`viewerPermission: ADMIN`)
 
@@ -34,15 +34,20 @@
   4. `build_package.py` failed open when `git status` returned `"UNVERIFIED"` and skipped root `SOURCE_DIR` symlink/junction checks; `verify_package.py` had fail-open `git_tree_custody` on empty `break_smith_tree_sha`, ZIP disk-reopen TOCTOU, duplicate manifest entries, and narrow Windows/key leak regexes; `tests/test_validate_break_mission.py` leaked process label `council` in a test method name.
 - **Remediation:** Fixed every Round 2 finding cleanly on frozen source commit `77cdb67383298b185e13c9e6c76d9f892a4ff2d9` (see full table in [COUNCIL_AUDIT_AND_REBUILD_REPORT.md](COUNCIL_AUDIT_AND_REBUILD_REPORT.md)).
 
-## 3. Frozen Source Verification Matrix (`77cdb67383298b185e13c9e6c76d9f892a4ff2d9`)
+### Pass 4 — OperationForge Council Round 3 Final Verification (`cb7f78f3...`) & Final Seal (`dc8345fc...`)
+- **Nox Final Verifier R3 (`4564b84d`):** `PASS_WITH_NO_BLOCKERS` (`0 P0`, `0 P1`, `0 P2`; semantic naming, `_strip_invisible_and_controls()`, `build_package.py` fail-closed guards, and exact cross-document parity verified).
+- **Security Final Verifier R3 (`31dc091a`):** `FIX_REQUIRED` on 1 P1 (`verify_package.py` skipped `git_tree_custody` when `git` was unavailable and did not enforce 40-char hex SHA regex on `source_commit_sha`/`break_smith_tree_sha`) + 2 P2 (`_is_unverified_placeholder` missed `*`, `` ` ``, `,`, em-dash; `build_package.py` discarded `_ok_head`/`_ok_branch`/`_ok_tree`).
+- **Final Remediation (`dc8345fcd4c50407e027ebb7188e87cb24062545`):** Enforced fail-closed `git_tree_custody` (with explicit `--skip-git-custody` opt-out for offline buyers), strict `SHA40_RE` checks, ZIP size pre-check, symmetric punctuation stripping (`*`, `` ` ``, `,`, en/em-dash), fail-closed git metadata checks in `build_package.py`, and Python 3.11 Windows junction fallback.
+
+## 3. Frozen Source Verification Matrix (`dc8345fcd4c50407e027ebb7188e87cb24062545`)
 
 | Check | Exact Command | Exit Code | Status | Observed Summary |
 |---|---|---:|---|---|
-| Unit, Red-Team & Integrity Tests | `python -m unittest discover -s tests -v` | `0` | `TESTED` | `34 / 34` test methods passed (`1.277s`), including surrogate, newline injection, DoS, path, Markdown, and real CLI reproduction tests |
-| Synthetic Qualification (13/13) | `python qualification/run_qualification.py --output qualification/qualification_report.json` | `0` | `TESTED` | `13/13` canonical families detected; `0/13` false positives on target-blind clean controls; `PLANNING_ONLY` (`1/1`) + `BLOCKED` (`1/1`) valid; `19/19` malformed artifacts rejected (`9175.57 ms`) |
-| Held-Out Benchmark (`N=8`) | `python benchmark/run_benchmark.py --output benchmark/benchmark_report.json` | `0` | `TESTED` | Baseline: `0/6` seeded, `0.0%` repro/evidence (`0.18 ms`); Break Smith: `6/6` seeded, `0/2` false positives, `100.0%` symmetric repro/evidence (`1934.0 ms`) |
-| Deterministic ZIP Build | `python scripts/build_package.py` | `0` | `RUNTIME_OBSERVED` | `dist/kirion-break-smith-1.0.0-rc.1.zip` (`41,592` bytes, `12` files, `working_tree_dirty: false`) |
-| Hardened Isolated ZIP Verify (`-O`) | `python -O scripts/verify_package.py` | `0` | `RUNTIME_OBSERVED` | `11 / 11` checks passed under `python -O` (in-memory BytesIO ZIP, fail-closed `git_tree_custody`, per-file SHA-256 parity, leak scan, isolated CLI runs) |
+| Unit, Red-Team & Integrity Tests | `python -m unittest discover -s tests -v` | `0` | `TESTED` | `34 / 34` test methods passed (`1.387s`), including surrogate, newline injection, wrapping-punctuation placeholder, DoS, path, Markdown, and real CLI reproduction tests |
+| Synthetic Qualification (13/13) | `python qualification/run_qualification.py --output qualification/qualification_report.json` | `0` | `TESTED` | `13/13` canonical families detected; `0/13` false positives on target-blind clean controls; `PLANNING_ONLY` (`1/1`) + `BLOCKED` (`1/1`) valid; `19/19` malformed artifacts rejected (`7533.31 ms`) |
+| Held-Out Benchmark (`N=8`) | `python benchmark/run_benchmark.py --output benchmark/benchmark_report.json` | `0` | `TESTED` | Baseline: `0/6` seeded, `0.0%` repro/evidence (`0.22 ms`); Break Smith: `6/6` seeded, `0/2` false positives, `100.0%` symmetric repro/evidence (`1731.09 ms`) |
+| Deterministic ZIP Build | `python scripts/build_package.py` | `0` | `RUNTIME_OBSERVED` | `dist/kirion-break-smith-1.0.0-rc.1.zip` (`41,600` bytes, `12` files, `working_tree_dirty: false`) |
+| Hardened Isolated ZIP Verify (`-O`) | `python -O scripts/verify_package.py` | `0` | `RUNTIME_OBSERVED` | `11 / 11` checks passed under `python -O` (in-memory BytesIO ZIP, fail-closed `git_tree_custody` + `SHA40_RE`, per-file SHA-256 parity, leak scan, isolated CLI runs) |
 | Live Multi-Model LLM Trial | *(not executed)* | — | `NOT_RUN` | Out of scope for local deterministic harness; documented as limitation |
 | Human / Engineer Acceptance | *(not executed)* | — | `NOT_RUN` | Reserved exclusively for Engineer Kirch Ivan Balite |
 
@@ -65,14 +70,14 @@
 | Reproduction Completeness *(6 seeded targets)* | `0.0%` | `100.0%` |
 | Evidence Completeness *(all 8 targets)* | `0.0%` | `100.0%` |
 | Unsupported Claims | `0` | `0` |
-| Wall-Clock Execution Time | `0.18 ms` | `1934.0 ms` (includes 8 validator subprocesses) |
+| Wall-Clock Execution Time | `0.22 ms` | `1731.09 ms` (includes 8 validator subprocesses) |
 
 ## 5. Commercial Package Receipt
 
 - **Package Path:** `dist/kirion-break-smith-1.0.0-rc.1.zip`
-- **Size:** `41,592` bytes (`12` allowlisted files under `break-smith/`)
-- **SHA-256:** `80e777cf87dc78b4521e0cf7c2e4a10b83d237cac1433bd939d60b44f4887825`
+- **Size:** `41,600` bytes (`12` allowlisted files under `break-smith/`)
+- **SHA-256:** `27cad3bf23d999622d619ac10fe7929737089a205d43f5eab9a375751a7e5d75`
 - **Sidecar Checksum:** `dist/kirion-break-smith-1.0.0-rc.1.zip.sha256`
 - **Manifest:** `dist/package-manifest.json`
-- **Source Commit SHA:** `77cdb67383298b185e13c9e6c76d9f892a4ff2d9`
-- **Distribution Tree SHA:** `e8930e3d7f99e1c0c6e174e7a562263d89a71bb6`
+- **Source Commit SHA:** `dc8345fcd4c50407e027ebb7188e87cb24062545`
+- **Distribution Tree SHA:** `3c6a6c1c731e25047eed85d13c035de61b5b9981`

@@ -8,10 +8,10 @@
 - **Implementation Branch:** `KIRCH-BREAK-SMITH-R1-COMMERCIALIZATION`
 - **Foundation Parent Commit:** `91d01669eb4f29d6c763cdf98fab75fa84682eb7` (PR #1 DRAFT untouched)
 - **Main Branch:** `a08a2aab64d3614cff9242e94e673470b7ccfab3` (untouched)
-- **Frozen Source Commit for ZIP Build:** `77cdb67383298b185e13c9e6c76d9f892a4ff2d9`
-- **Distribution Tree SHA (`HEAD:break-smith`):** `e8930e3d7f99e1c0c6e174e7a562263d89a71bb6` *(unchanged between `77cdb67` and final evidence wrapper commit)*
-- **Package ZIP:** `dist/kirion-break-smith-1.0.0-rc.1.zip` (`41,592` bytes, `12` files)
-- **Package SHA-256:** `80e777cf87dc78b4521e0cf7c2e4a10b83d237cac1433bd939d60b44f4887825`
+- **Frozen Source Commit for ZIP Build:** `dc8345fcd4c50407e027ebb7188e87cb24062545`
+- **Distribution Tree SHA (`HEAD:break-smith`):** `3c6a6c1c731e25047eed85d13c035de61b5b9981` *(unchanged between `dc8345f` and final evidence wrapper commit)*
+- **Package ZIP:** `dist/kirion-break-smith-1.0.0-rc.1.zip` (`41,600` bytes, `12` files)
+- **Package SHA-256:** `27cad3bf23d999622d619ac10fe7929737089a205d43f5eab9a375751a7e5d75`
 
 ## 2. Independent Verification Reproduction Commands
 
@@ -20,7 +20,7 @@ An independent reviewer can verify the exact frozen candidate from a clean check
 ```bash
 # Confirm break-smith/ tree matches the packaged build byte-for-byte
 git rev-parse HEAD:break-smith
-# Expected: e8930e3d7f99e1c0c6e174e7a562263d89a71bb6
+# Expected: 3c6a6c1c731e25047eed85d13c035de61b5b9981
 
 # Run deterministic validator, red-team, and distribution-integrity tests
 python -m unittest discover -s tests -v
