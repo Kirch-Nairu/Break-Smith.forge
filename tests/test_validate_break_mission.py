@@ -182,6 +182,11 @@ class ValidatorAdversarialNegativeTests(unittest.TestCase):
             "[NONE]",
             '"TBD"',
             "<UNKNOWN>",
+            "*UNVERIFIED*",
+            "**TBD**",
+            "`UNVERIFIED`",
+            "TBD, pending",
+            "TBD \u2014 pending",
         ):
             mission = load_sample("sample-break-mission.json")
             mission["target"]["authorized_scope"]["authority_reference"] = bad_auth

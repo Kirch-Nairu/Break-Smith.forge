@@ -7,6 +7,7 @@ All safety and integrity checks use explicit RuntimeError gates (never strippabl
 
 from __future__ import annotations
 
+import argparse
 import hashlib
 import io
 import json
@@ -42,6 +43,7 @@ EXPECTED_ALLOWLIST = sorted(
 )
 
 LINK_RE = re.compile(r"\[[^\]]+\]\(([^)#]+)(?:#[^)]+)?\)")
+SHA40_RE = re.compile(r"\A[0-9a-f]{40}\Z")
 FORBIDDEN_PATTERNS = (
     re.compile(r"operation[\s\-_]?forge", re.IGNORECASE),
     re.compile(r"\bciq[\s\-_]?r1\b", re.IGNORECASE),
@@ -70,11 +72,15 @@ def _git_tree_sha() -> str | None:
     except OSError:
         return None
     sha = res.stdout.strip()
-    return sha if res.returncode == 0 and len(sha) == 40 else None
+    return sha if res.returncode == 0 and SHA40_RE.fullmatch(sha) else None
 
 
-def verify_package(zip_path: Path) -> dict:
+def verify_package(zip_path: Path, *, skip_git_custody: bool = False) -> dict:
     _require(zip_path.is_file(), f"Package ZIP not found: {zip_path}")
+    _require(
+        zip_path.stat().st_size <= MAX_UNCOMPRESSED_TOTAL_BYTES,
+        f"Package ZIP exceeds maximum allowed size ({MAX_UNCOMPRESSED_TOTAL_BYTES} bytes)",
+    )
 
     raw = zip_path.read_bytes()
     actual_sha = hashlib.sha256(raw).hexdigest()
@@ -82,8 +88,8 @@ def verify_package(zip_path: Path) -> dict:
     sha_file = zip_path.with_name(f"{zip_path.name}.sha256")
     _require(sha_file.is_file(), f"Checksum sidecar missing: {sha_file}")
     sha_parts = sha_file.read_text(encoding="utf-8").strip().split()
-    _require(len(sha_parts) >= 1, f"Checksum sidecar is empty: {sha_file}")
-    if len(sha_parts) >= 2:
+    _require(len(sha_parts) in (1, 2), f"Checksum sidecar must contain 1 or 2 fields: {sha_file}")
+    if len(sha_parts) == 2:
         _require(sha_parts[1] == zip_path.name, f"Checksum sidecar filename mismatch: {sha_parts[1]} != {zip_path.name}")
     recorded_sha = sha_parts[0]
     _require(actual_sha == recorded_sha, f"Checksum mismatch: {actual_sha} != {recorded_sha}")
@@ -96,8 +102,16 @@ def verify_package(zip_path: Path) -> dict:
     _require(manifest.get("package_bytes") == len(raw), "Manifest package_bytes mismatch")
     _require(manifest.get("package_file") == zip_path.name, "Manifest package_file mismatch")
     _require(manifest.get("working_tree_dirty") is False, "Refusing package built from dirty/unverified working tree")
-    _require(isinstance(manifest.get("source_commit_sha"), str) and bool(manifest["source_commit_sha"]), "Manifest missing source_commit_sha")
-    _require(isinstance(manifest.get("break_smith_tree_sha"), str) and bool(manifest["break_smith_tree_sha"]), "Manifest missing break_smith_tree_sha")
+    _require(
+        isinstance(manifest.get("source_commit_sha"), str)
+        and bool(SHA40_RE.fullmatch(manifest["source_commit_sha"])),
+        "Manifest source_commit_sha must be a 40-character lowercase hex SHA",
+    )
+    _require(
+        isinstance(manifest.get("break_smith_tree_sha"), str)
+        and bool(SHA40_RE.fullmatch(manifest["break_smith_tree_sha"])),
+        "Manifest break_smith_tree_sha must be a 40-character lowercase hex SHA",
+    )
 
     raw_files_list = manifest.get("files")
     _require(isinstance(raw_files_list, list), "Manifest 'files' must be a list")
@@ -115,8 +129,12 @@ def verify_package(zip_path: Path) -> dict:
 
     record("checksum_match", True, f"SHA-256 verified: {actual_sha}")
 
-    git_tree_sha = _git_tree_sha()
-    if git_tree_sha is not None:
+    if not skip_git_custody:
+        git_tree_sha = _git_tree_sha()
+        _require(
+            git_tree_sha is not None,
+            "Cannot verify git_tree_custody: git rev-parse HEAD:break-smith failed (fail-closed; pass --skip-git-custody for offline verification)",
+        )
         record(
             "git_tree_custody",
             manifest["break_smith_tree_sha"] == git_tree_sha,
@@ -322,9 +340,21 @@ def verify_package(zip_path: Path) -> dict:
     }
 
 
-def main() -> int:
-    zip_path = Path(sys.argv[1]) if len(sys.argv) > 1 else (DIST_DIR / PACKAGE_NAME)
-    result = verify_package(zip_path)
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="Verify Kirion Break Smith ZIP package cleanly.")
+    parser.add_argument(
+        "zip_path",
+        nargs="?",
+        default=str(DIST_DIR / PACKAGE_NAME),
+        help="Path to the ZIP package (defaults to dist/kirion-break-smith-1.0.0-rc.1.zip).",
+    )
+    parser.add_argument(
+        "--skip-git-custody",
+        action="store_true",
+        help="Allow offline verification outside a Git checkout (explicit opt-out of git_tree_custody).",
+    )
+    args = parser.parse_args(argv)
+    result = verify_package(Path(args.zip_path), skip_git_custody=args.skip_git_custody)
     print(json.dumps(result, indent=2))
     return 0
 

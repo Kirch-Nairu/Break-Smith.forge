@@ -291,13 +291,13 @@ def _normalize_for_policy_scan(value: str) -> str:
 
 def _is_unverified_placeholder(value: str) -> bool:
     normalized = unicodedata.normalize("NFKC", value).strip()
-    upper = normalized.lstrip("([{<\"'-\u2013\u2014:* \t").upper()
-    if upper.rstrip(")]}>\"'.!?:; \t") in UNVERIFIED_AUTHORITY_TOKENS:
+    upper = normalized.lstrip("([{<\"'`-\u2013\u2014:* \t").upper()
+    if upper.rstrip(")]}>\"'`-\u2013\u2014*.!?:;, \t") in UNVERIFIED_AUTHORITY_TOKENS:
         return True
     token_match = re.match(r"\A([A-Za-z/]+)", upper)
     if token_match and token_match.group(1) in UNVERIFIED_AUTHORITY_TOKENS:
         remainder = upper[token_match.end():].strip()
-        if not remainder or remainder[0] in ".!?:;-([)]}>\"'":
+        if not remainder or remainder[0] in ".!?:;,-*\u2013\u2014([)]}>\"'`":
             return True
     return False
 

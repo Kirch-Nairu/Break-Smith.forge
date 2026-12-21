@@ -48,7 +48,12 @@ def _is_link_or_junction(path: Path) -> bool:
     if path.is_symlink():
         return True
     isjunction = getattr(os.path, "isjunction", None)
-    return bool(isjunction and isjunction(path))
+    if isjunction is not None:
+        return bool(isjunction(path))
+    try:
+        return getattr(os.lstat(path), "st_reparse_tag", 0) != 0
+    except OSError:
+        return False
 
 
 def _git_output(args: list[str]) -> tuple[bool, str]:
@@ -131,9 +136,13 @@ def build_package(*, allow_dirty: bool = False) -> dict:
     sha_file = DIST_DIR / f"{PACKAGE_NAME}.sha256"
     sha_file.write_text(f"{pkg_sha256}  {PACKAGE_NAME}\n", encoding="utf-8")
 
-    _ok_head, head_sha = _git_output(["rev-parse", "HEAD"])
-    _ok_branch, branch_name = _git_output(["rev-parse", "--abbrev-ref", "HEAD"])
-    _ok_tree, tree_sha = _git_output(["rev-parse", "HEAD:break-smith"])
+    ok_head, head_sha = _git_output(["rev-parse", "HEAD"])
+    ok_branch, branch_name = _git_output(["rev-parse", "--abbrev-ref", "HEAD"])
+    ok_tree, tree_sha = _git_output(["rev-parse", "HEAD:break-smith"])
+    if not allow_dirty and not (ok_head and ok_branch and ok_tree):
+        raise RuntimeError(
+            "Refusing to package when git HEAD/branch/tree metadata cannot be verified (fail-closed)."
+        )
 
     manifest = {
         "product": "Kirion Break Smith",
