@@ -1,0 +1,14 @@
+KIRION BREAK SMITH — LICENSE NOTICE
+
+Copyright (c) 2026 Kirch Ivan Balite / Kirjane Labs.
+All rights reserved.
+
+COMMERCIAL LICENSING STATUS: PENDING OWNER SELECTION
+
+This release candidate is prepared for review and packaging verification.
+No open-source license, redistribution right, or commercial grant is conferred
+by this file until Engineer Kirch Ivan Balite formally selects and publishes
+the final release license terms.
+
+For licensing inquiries or commercial distribution rights, contact the owner
+through the official Kirjane Labs / Agensi storefront channel once published.

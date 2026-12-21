@@ -2,13 +2,13 @@
 
 # KIRION BREAK SMITH
 
-**FORGE THE FAILURE. TEMPER THE SYSTEM.**
+**BREAK YOUR SOFTWARE BEFORE PRODUCTION DOES.**
 
-*The inverse discipline of engineering.*
+*The inverse discipline of engineering — Kirion Engineering Arsenal.*
 
-[Architecture](docs/architecture.md) · [Failure doctrine](docs/failure-model.md) · [Safety boundary](SECURITY.md) · [Roadmap](docs/roadmap.md)
+[Standalone Skill](break-smith/SKILL.md) · [Architecture](docs/architecture.md) · [Failure Doctrine](docs/failure-model.md) · [Safety Boundary](SECURITY.md) · [Qualification](docs/qualification.md) · [Commercial Listing](commercial/AGENSI_LISTING.md)
 
-**DESIGN FOUNDATION — implementation and qualification pending**
+**RELEASE CANDIDATE `1.0.0-rc.1` — Writer-verified; independent review and owner acceptance pending**
 
 </div>
 
@@ -22,73 +22,85 @@ Most engineering begins with a question: **How do we make this work?**
 
 Break Smith begins with its inverse: **Under what conditions does it stop working, how would we know, and what must remain true when it fails?**
 
-Kirion Break Smith is a proposed failure-first engineering skill for coding agents. It turns source-grounded assumptions and invariants into bounded negative-test plans, explicit failure oracles, containment rules and evidence dossiers. Its purpose is to make failure actionable before release, rather than celebrate breakage for its own sake.
+**Kirion Break Smith** is a standalone, portable Agent Skill (`break-smith/SKILL.md`) paired with a zero-dependency Python 3.11+ deterministic mission validator (`break-smith/scripts/validate_break_mission.py`). It transforms software requirements and implementation changes into source-pinned failure hypotheses, isolated adversarial tests, minimal reproducible defect cases, and non-mutating engineering handoffs.
 
-It is a separate product from [Kirion Skill Smith](https://github.com/Kirch-Nairu/Skill-Smith.forge). Skill Smith focuses on authoring bounded mission guidance; Break Smith focuses on investigating failure boundaries. Neither will be a required dependency of the other.
+### Product separation
 
-## The forge
+- **Skill Smith**: Mission engineering and bounded task authoring.
+- **Break Smith** *(this repository)*: Adversarial testing, failure discovery, reproduction, and defect evidence generation.
+- **Nox**: Independent review and acceptance assessment.
+- **Inversion**: Architectural assumption challenges.
+
+Break Smith requires no subscription, external API, hosted backend, or companion Kirion product.
+
+## The six-stage forge
 
 ```mermaid
 flowchart LR
-    A["01 · Observe the system"] --> B["02 · Invert the invariant"]
-    B --> C["03 · Forge a failure hypothesis"]
-    C --> D["04 · Specify the controlled probe"]
-    D --> E["05 · Observe and classify"]
-    E --> F["06 · Preserve evidence and retire"]
+    A["01 · Reconstruct target"] --> B["02 · Generate failure hypotheses"]
+    B --> C["03 · Construct adversarial tests"]
+    C --> D["04 · Execute in isolation (or plan-only)"]
+    D --> E["05 · Reproduce & record evidence"]
+    E --> F["06 · Validate & hand off (non-mutating)"]
 ```
 
-Each stage must answer a real engineering question:
+## Quick start (standalone distribution)
 
-| Stage | Question |
-|---|---|
-| Observe | What behavior and source are actually in scope? |
-| Invert | Which assumption would have to be false for the invariant to fail? |
-| Forge | What condition could expose that weakness, and what evidence would distinguish it? |
-| Temper | Can the condition be reproduced safely in an authorized isolated fixture? |
-| Judge | Did we observe the hypothesized failure, expected containment, or an inconclusive result? |
-| Record | What is known, what is untested, and what should be investigated next? |
+```bash
+# Validate a sample isolated-execution mission
+python break-smith/scripts/validate_break_mission.py break-smith/examples/sample-break-mission.json
 
-## What the first edition is intended to produce
+# Validate a planning-only safety fallback mission
+python break-smith/scripts/validate_break_mission.py break-smith/examples/sample-planning-only-mission.json
 
-- A precise, source-pinned failure hypothesis rather than generic advice.
-- A prioritized failure map covering boundaries, invalid state, dependency faults, retries, stale data and violated assumptions.
-- An isolated negative-test specification with expected behavior, oracle, stop conditions and resource budget.
-- A failure dossier distinguishing observed behavior from proposed experiments.
-- An actionable remediation hypothesis and regression-test recommendation, without automatically modifying the target.
+# Render a safe Markdown engineering dossier
+python break-smith/scripts/validate_break_mission.py break-smith/examples/sample-break-mission.json --format markdown
+```
 
-## Example: a duplicate checkout
+## Verification, qualification & packaging (development tooling)
 
-**Invariant:** the same accepted transaction identifier must not decrement inventory twice.
+Development tests, synthetic qualification fixtures, held-out benchmark fixtures, and packaging scripts live strictly outside the `break-smith/` customer distribution:
 
-**Inversion:** a retry after an ambiguous response causes the same logical operation to be applied again.
+```bash
+# 1. Unit & distribution-integrity regression tests
+python -m unittest discover -s tests -v
 
-**Controlled probe:** exercise a synthetic local transaction fixture twice with the same identifier, simulating a replay. Observe the persisted transaction count and stock delta.
+# 2. Synthetic qualification corpus (10 seeded defects, 10 negative controls, missing runtime, 11 malformed artifacts)
+python qualification/run_qualification.py
 
-**Oracle:** one logical transaction and exactly one decrement. A second decrement would violate the invariant; a rejected or deduplicated retry may demonstrate containment.
+# 3. Held-out comparative benchmark (N=8 held-out targets: baseline vs. Break Smith protocol)
+python benchmark/run_benchmark.py
 
-**Status:** illustrative only. No experiment was executed.
-
-More scenarios: [Worked examples](docs/worked-examples.md).
-
-## Boundaries
-
-Break Smith's planned standalone edition is guidance-first. It will not claim to enforce sandboxing, verify live authority, execute experiments, or guarantee correctness merely because an agent reads the skill. Testing is limited to explicitly authorized, isolated, disposable fixtures. No production disruption, real account abuse, external targeting or automatic fixes.
+# 4. Build Agensi-compatible ZIP & verify via isolated clean extraction
+python scripts/build_package.py
+python scripts/verify_package.py
+```
 
 ## Repository map
 
 | Path | Purpose |
 |---|---|
-| [docs/architecture.md](docs/architecture.md) | Design and component boundaries |
-| [docs/failure-model.md](docs/failure-model.md) | Hypotheses, classification and evidence semantics |
-| [docs/worked-examples.md](docs/worked-examples.md) | Synthetic negative-test illustrations |
-| [docs/qualification.md](docs/qualification.md) | Verification and benchmark design |
-| [docs/roadmap.md](docs/roadmap.md) | Staged implementation plan |
-| [templates/failure-dossier.md](templates/failure-dossier.md) | Proposed output format |
-| [SECURITY.md](SECURITY.md) | Containment and responsible use |
+| [break-smith/](break-smith/README.md) | Standalone Agensi-compatible customer distribution (`SKILL.md`, validator, references, templates, examples) |
+| [docs/architecture.md](docs/architecture.md) | Design foundation and component boundaries |
+| [docs/failure-model.md](docs/failure-model.md) | Failure doctrine and evidence semantics |
+| [docs/qualification.md](docs/qualification.md) | Verification and evaluation methodology |
+| [docs/worked-examples.md](docs/worked-examples.md) | Foundation worked scenarios |
+| [docs/roadmap.md](docs/roadmap.md) | Staged implementation milestones |
+| [docs/evidence/RELEASE_CANDIDATE_EVIDENCE.md](docs/evidence/RELEASE_CANDIDATE_EVIDENCE.md) | Consolidated writer-side verification, qualification, benchmark, and corrective-loop evidence |
+| [docs/evidence/INDEPENDENT_REVIEW_HANDOFF.md](docs/evidence/INDEPENDENT_REVIEW_HANDOFF.md) | Non-author reviewer & Engineer acceptance handoff |
+| [SECURITY.md](SECURITY.md) | Containment, refusal boundaries, and responsible use |
+| [tests/](tests/test_validate_break_mission.py) | Deterministic validator & distribution-integrity unit tests |
+| [qualification/](qualification/run_qualification.py) | Reproducible synthetic qualification corpus & malformed-artifact checks |
+| [benchmark/](benchmark/run_benchmark.py) | Held-out comparative protocol benchmark (separate from qualification) |
+| [commercial/AGENSI_LISTING.md](commercial/AGENSI_LISTING.md) | Prepared Agensi marketplace listing and visual identity assets (unpublished) |
+| [scripts/build_package.py](scripts/build_package.py) | Reproducible ZIP packager & manifest generator |
+| [scripts/verify_package.py](scripts/verify_package.py) | Isolated clean-extraction package verifier |
 
-## State of the forge
+## Boundaries & release status
 
-This repository currently documents the intended product. There is no runnable Break Smith skill, validator, service, benchmark result or published package yet. Implementation and qualification are separate milestones; licensing and distribution terms remain to be decided by the owner.
+- **Non-Mutating:** Break Smith never automatically edits customer application source code (`auto_mutation_performed: false`).
+- **Guidance vs. Enforcement:** A portable text skill and JSON validator verify structural contract integrity; they do not enforce OS sandboxing or confer independent acceptance.
+- **Owner Authority:** Licensing terms (`break-smith/LICENSE.txt`), independent review, merge to `main`, and marketplace publication remain strictly reserved for Engineer Kirch Ivan Balite.
 
 **Created by Kirch Ivan Balite · Kirjane Labs**
 
