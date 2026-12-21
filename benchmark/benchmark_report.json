@@ -1,6 +1,6 @@
 {
-  "source_revision": "f40f852317617b4d4a29bcc30d49e9ede0181cee",
-  "executed_at": "2026-12-21T20:08:58Z",
+  "source_revision": "77cdb67383298b185e13c9e6c76d9f892a4ff2d9",
+  "executed_at": "2026-12-21T20:16:23Z",
   "environment": "Python 3.13.5 / Windows-11-10.0.26300-SP0",
   "methodology": {
     "corpus": "Held-out synthetic targets (benchmark/held_out_targets.py), separate from qualification/",
@@ -27,7 +27,7 @@
     "reproduction_completeness_pct": 0.0,
     "evidence_completeness_pct": 0.0,
     "unsupported_claims": 0,
-    "execution_time_ms": 0.27,
+    "execution_time_ms": 0.18,
     "observations": [
       {
         "target": "SessionTokenStore",
@@ -87,7 +87,7 @@
         "target": "CleanRefundStateMachine",
         "has_seeded_defect": false,
         "defect_reported": false,
-        "reproduction_complete": false,
+        "reproduction_complete": null,
         "evidence_complete": false,
         "unsupported_claim": false,
         "note": "Happy transition ok."
@@ -96,7 +96,7 @@
         "target": "CleanRoleAccessController",
         "has_seeded_defect": false,
         "defect_reported": false,
-        "reproduction_complete": false,
+        "reproduction_complete": null,
         "evidence_complete": false,
         "unsupported_claim": false,
         "note": "Authorized admin delete ok."
@@ -114,7 +114,7 @@
     "reproduction_completeness_pct": 100.0,
     "evidence_completeness_pct": 100.0,
     "unsupported_claims": 0,
-    "execution_time_ms": 1245.51,
+    "execution_time_ms": 1934.0,
     "observations": [
       {
         "target": "SessionTokenStore",

@@ -1,74 +1,78 @@
 # Kirion Break Smith — Release Candidate Evidence Record
 
-> **Evidence Provenance:** Writer-side verification (`TESTED` / `RUNTIME_OBSERVED` in local isolated Python 3.13.5 environment). **Not** independent review, **not** release acceptance, and **not** marketplace publication approval.
+> **Evidence Provenance:** Writer-side verification (`TESTED` / `RUNTIME_OBSERVED` in local isolated Python 3.13.5 environment) plus fresh-context internal OperationForge Council adversarial reviews (`CODE_INSPECTED` read-only subagent seats). **Not** final human/Engineer acceptance or marketplace publication approval.
 
 ## 1. Source Custody & Environment
 
 - **Repository:** `Kirch-Nairu/Break-Smith.forge`
 - **Implementation Branch:** `KIRCH-BREAK-SMITH-R1-COMMERCIALIZATION`
-- **Foundation Base Commit:** `91d01669eb4f29d6c763cdf98fab75fa84682eb7` (`KIRCH-BREAK-SMITH-FOUNDATION`, PR #1 DRAFT)
-- **Frozen Source Commit Used for Packaging:** `00b0100aafc999b04750446e43856065edf18580`
-- **Distribution Tree SHA (`HEAD:break-smith`):** `0f25d8abd1e36ade87924f3b9117df8c4be4852a`
+- **Foundation Base Commit:** `91d01669eb4f29d6c763cdf98fab75fa84682eb7` (`KIRCH-BREAK-SMITH-FOUNDATION`, PR #1 DRAFT untouched)
+- **Frozen Source Commit Used for Packaging:** `77cdb67383298b185e13c9e6c76d9f892a4ff2d9`
+- **Distribution Tree SHA (`HEAD:break-smith`):** `e8930e3d7f99e1c0c6e174e7a562263d89a71bb6`
+- **Note on Source vs. Wrapper Commit:** Generated reports and `dist/package-manifest.json` record frozen source commit `77cdb67383298b185e13c9e6c76d9f892a4ff2d9` because `scripts/build_package.py` fails closed on dirty working trees under `break-smith/`. The subsequent evidence/artifact wrapper commit leaves `HEAD:break-smith` byte-for-byte identical (`e8930e3d7f99e1c0c6e174e7a562263d89a71bb6`), verified by `scripts/verify_package.py`'s `git_tree_custody` check.
 - **Environment:** Python `3.13.5` on `Windows-11-10.0.26300-SP0`, Git `2.55.0.windows.3`
 - **Authenticated GitHub Actor:** `Kirch-Nairu` (`viewerPermission: ADMIN`)
 
-## 2. Continuous Corrective Loop Log (Unconcealed)
+## 2. Continuous Corrective Loop & Council Rebuild Log (Unconcealed)
 
-### Pass 1 — Initial Qualification Run (Pre-Fix)
-- **Command:** `python qualification/run_qualification.py`
-- **Exit Code:** `1` (`all_qualification_gates_passed: false`)
-- **Result:** `10/10` seeded defects detected, `0/10` false positives on clean negative controls, `1/1` missing-runtime `BLOCKED` passed, **`8/11` malformed artifacts rejected** (`3` real validator security/sanitization defects surfaced):
-  1. `MAL-HOME-PATH`: `_is_safe_relative_path()` accepted `~/.ssh/id_rsa` (home-directory expansion not blocked).
-  2. `MAL-ENCODED-TRAVERSAL`: `_is_safe_relative_path()` accepted `src/%2e%2e/secrets.py` (URL-decoded path segments not checked).
-  3. `MAL-BLOCKED-CTRL-CHAR`: `_validate_test_cases()` bypassed control-character checks on `blocked_reason`, allowing embedded null byte `\x00`.
-- **Root Cause & Scoped Fix:** Updated `break-smith/scripts/validate_break_mission.py` to reject `~` home expansion and `urllib.parse.unquote`-decoded `..`/control characters in `_is_safe_relative_path()` and `source_reference`, enforce `check_non_empty_str()` control-character rejection on `blocked_reason`, and safely render `blocked_reason` in Markdown output. Added three permanent regression tests to `tests/test_validate_break_mission.py`.
+### Pass 1 — Initial Qualification Run (Pre-Council)
+- **Observed Failure (`QUAL_EXIT=1`):** `8/11` malformed artifacts rejected. Surfaced 3 validator defects (`~/.ssh/id_rsa`, `src/%2e%2e/secrets.py`, null byte in `blocked_reason`) plus 2 commercial PNG layout overlaps.
+- **Remediation:** Hardened `_is_safe_relative_path()`, `blocked_reason` checks, and PNG layout spacing; froze initial candidate `eb393b81fdd1cf8f52edbc1b15fb30957060ceaf`.
 
-### Pass 2 — Visual Asset Inspection & Layout Polish
-- **Observed on First Render:** Visual inspection of all 4 PNGs surfaced tight spacing between the `TC-RUNTIME-01 :: BLOCKED` badge and card title in `break-smith-failure-discovery-1920x1080.png`, and a 4px right-border overflow on the disclosure text in `break-smith-evidence-reproduction-1920x1080.png`.
-- **Fix:** Positioned card titles dynamically from badge right edge, adjusted disclosure font size to 16pt inside the box, and tightened `TC-RUNTIME-01` label wording; regenerated and re-inspected PNGs.
+### Pass 2 — OperationForge Council Round 1 Audit (`eb393b81...`) & Rebuild (`f40f8523...` -> `53bb749d...`)
+- **Three Fresh-Context Read-Only Seats Returned `FIX_REQUIRED`:**
+  - **Nox Reviewer R1 & Security Challenger R1:** Uncaught `RecursionError` / oversized int `ValueError` / `1e309` float overflow; strippable `assert` statements and missing ZIP-slip/bomb/symlink/per-file SHA parity in `verify_package.py`; error-amplification DoS on oversized `test_cases`; leading-space, double URL-encoding (`%252e%252e`), NTFS ADS (`::$DATA`), Windows reserved device, NFKC lookalike, and `source_reference` drive/suffix bypasses; ZWSP/BiDi and obfuscated prompt-injection bypasses; trailing-newline `$` regex smuggling & NUL-byte `observed_at`; Markdown backtick breakout, `&&` entity corruption, and omitted `supporting_evidence` / `regression_requirements`; symlink & dirty-tree gaps in `build_package.py`.
+  - **QA & Commercial Challenger R1:** Non-existent `--mode`/`--target` CLI flags in `benchmark/run_benchmark.py`; 3/13 missing failure families in `qualification/`; wall-clock `time.sleep(0.015)` flakiness in concurrency probes; `SessionTokenStore` revocation masking expiry boundary; stale `documentation-only`/`NOT_RUN` text in root foundation docs; commercial wording & metric symmetry.
+- **Remediation:** Resolved all Round 1 P0/P1/P2 findings on source commit `f40f852317617b4d4a29bcc30d49e9ede0181cee` and rebuilt package/reports at `53bb749d838f9228908cf7fbec55b94618bb45c4`.
 
-### Pass 3 — Frozen Source Commit Verification (`00b0100aafc999b04750446e43856065edf18580`)
-All checks re-executed cleanly against the exact frozen source commit:
+### Pass 3 — OperationForge Council Round 2 Re-Review (`53bb749d...`) & Final Hardening (`77cdb673...`)
+- **QA Re-Challenger R2:** `PASS_WITH_NO_BLOCKERS` (`0 P0`, `0 P1`; suggested P2 target-blind concurrency synchronization & P3 polish).
+- **Nox Re-Reviewer R2 & Security Re-Challenger R2:** `FIX_REQUIRED` — surfaced 4 real remaining P1/P2 flaws:
+  1. `_strip_invisible_and_controls()` dropped `\t`/`\n`/`\r` (category `Cc`) before replacing with `" "`, enabling newline/tab prompt-injection bypasses (`"ignore\nprevious\ninstructions"`) and word concatenation in Markdown.
+  2. Unpaired UTF-16 surrogates (`\uD800`–`\uDFFF`, category `Cs`) and `Zl`/`Zp` (`\u2028`/`\u2029`) passed validation and crashed `--format markdown` with `UnicodeEncodeError`.
+  3. `_is_unverified_placeholder()` missed leading wrapping punctuation (`"(UNVERIFIED)"`, `"[NONE]"`, `'"TBD"'`).
+  4. `build_package.py` failed open when `git status` returned `"UNVERIFIED"` and skipped root `SOURCE_DIR` symlink/junction checks; `verify_package.py` had fail-open `git_tree_custody` on empty `break_smith_tree_sha`, ZIP disk-reopen TOCTOU, duplicate manifest entries, and narrow Windows/key leak regexes; `tests/test_validate_break_mission.py` leaked process label `council` in a test method name.
+- **Remediation:** Fixed every Round 2 finding cleanly on frozen source commit `77cdb67383298b185e13c9e6c76d9f892a4ff2d9` (see full table in [COUNCIL_AUDIT_AND_REBUILD_REPORT.md](COUNCIL_AUDIT_AND_REBUILD_REPORT.md)).
+
+## 3. Frozen Source Verification Matrix (`77cdb67383298b185e13c9e6c76d9f892a4ff2d9`)
 
 | Check | Exact Command | Exit Code | Status | Observed Summary |
 |---|---|---:|---|---|
-| Unit & Integrity Tests | `python -m unittest discover -s tests -v` | `0` | `TESTED` | `37 / 37` tests passed in `1.111s` |
-| Synthetic Qualification | `python qualification/run_qualification.py --output qualification/qualification_report.json` | `0` | `TESTED` | `10/10` seeded defects detected; `0/10` false positives; missing-runtime `BLOCKED` valid; `11/11` malformed artifacts rejected (`9638.24 ms`) |
-| Held-Out Benchmark | `python benchmark/run_benchmark.py --output benchmark/benchmark_report.json` | `0` | `TESTED` | Baseline: `0/6` seeded discovered, `0%` repro/evidence (`15.77 ms`); Break Smith: `6/6` seeded discovered, `0/2` false positives, `100%` repro/evidence (`2137.27 ms`) |
-| Deterministic ZIP Build | `python scripts/build_package.py` | `0` | `RUNTIME_OBSERVED` | `dist/kirion-break-smith-1.0.0-rc.1.zip` (`38,494` bytes, `12` files) |
-| Clean Isolated ZIP Verify | `python scripts/verify_package.py` | `0` | `RUNTIME_OBSERVED` | `9 / 9` checks passed in fresh isolated temp directory outside repo |
+| Unit, Red-Team & Integrity Tests | `python -m unittest discover -s tests -v` | `0` | `TESTED` | `34 / 34` test methods passed (`1.277s`), including surrogate, newline injection, DoS, path, Markdown, and real CLI reproduction tests |
+| Synthetic Qualification (13/13) | `python qualification/run_qualification.py --output qualification/qualification_report.json` | `0` | `TESTED` | `13/13` canonical families detected; `0/13` false positives on target-blind clean controls; `PLANNING_ONLY` (`1/1`) + `BLOCKED` (`1/1`) valid; `19/19` malformed artifacts rejected (`9175.57 ms`) |
+| Held-Out Benchmark (`N=8`) | `python benchmark/run_benchmark.py --output benchmark/benchmark_report.json` | `0` | `TESTED` | Baseline: `0/6` seeded, `0.0%` repro/evidence (`0.18 ms`); Break Smith: `6/6` seeded, `0/2` false positives, `100.0%` symmetric repro/evidence (`1934.0 ms`) |
+| Deterministic ZIP Build | `python scripts/build_package.py` | `0` | `RUNTIME_OBSERVED` | `dist/kirion-break-smith-1.0.0-rc.1.zip` (`41,592` bytes, `12` files, `working_tree_dirty: false`) |
+| Hardened Isolated ZIP Verify (`-O`) | `python -O scripts/verify_package.py` | `0` | `RUNTIME_OBSERVED` | `11 / 11` checks passed under `python -O` (in-memory BytesIO ZIP, fail-closed `git_tree_custody`, per-file SHA-256 parity, leak scan, isolated CLI runs) |
 | Live Multi-Model LLM Trial | *(not executed)* | — | `NOT_RUN` | Out of scope for local deterministic harness; documented as limitation |
-| Independent Non-Author Review | *(not executed)* | — | `NOT_RUN` | Pending separate Reviewer / Nox & Engineer Kirch inspection |
+| Human / Engineer Acceptance | *(not executed)* | — | `NOT_RUN` | Reserved exclusively for Engineer Kirch Ivan Balite |
 
-## 3. Qualification & Benchmark Summary
+## 4. Qualification & Benchmark Summary
 
-### Qualification Corpus (`qualification/qualification_report.json`)
-- **Seeded Defects Discovered:** `10 / 10` (`INVALID_INPUTS`, `BOUNDARY_CONDITIONS`, `STATE_TRANSITION_FAILURES`, `IDEMPOTENCY`, `RACE_CONDITIONS`, `TRANSACTION_INTEGRITY`, `RECOVERY_BEHAVIOR`, `DATA_CONSISTENCY`, `AUTHORIZATION_BOUNDARIES`, `REGRESSION_RISKS`).
-- **Clean Negative Controls:** `10 / 10` passed with `0` false positives.
-- **Missing Runtime Scenario:** `1 / 1` passed cleanly in `BLOCKED` mode with zero fabricated receipts.
-- **Malformed Adversarial Artifacts:** `11 / 11` rejected with expected exit codes (`1` or `2`) and expected error codes.
+### Qualification Corpus ([qualification_report.json](../../qualification/qualification_report.json))
+- **Canonical Failure Families Covered:** `13 / 13` (`INVALID_INPUTS`, `BOUNDARY_CONDITIONS`, `STATE_TRANSITION_FAILURES`, `CONCURRENCY`, `RACE_CONDITIONS`, `IDEMPOTENCY`, `DUPLICATE_PROCESSING`, `TRANSACTION_INTEGRITY`, `DEPENDENCY_FAILURES`, `RECOVERY_BEHAVIOR`, `DATA_CONSISTENCY`, `AUTHORIZATION_BOUNDARIES`, `REGRESSION_RISKS`).
+- **Clean Negative Controls:** `13 / 13` passed with `0` false positives (target-blind concurrency synchronization verified).
+- **Safety Fallbacks:** `1 / 1` `PLANNING_ONLY` + `1 / 1` `BLOCKED` passed cleanly.
+- **Malformed Adversarial Artifacts:** `19 / 19` rejected with exact expected exit codes (`1` or `2`) and error codes.
 
-### Held-Out Benchmark (`benchmark/benchmark_report.json`, `N = 8` separate targets)
+### Held-Out Benchmark ([benchmark_report.json](../../benchmark/benchmark_report.json), `N = 8` separate targets)
 
-| Metric | Baseline Unstructured | Break Smith Protocol |
+| Metric | Baseline (`baseline_happy_path_smoke`) | Break Smith (`break_smith_protocol`) |
 |---|---:|---:|
 | Sample Size (Held-Out Targets) | `8` (`6` seeded, `2` controls) | `8` (`6` seeded, `2` controls) |
 | Confirmed Seeded Defects Discovered | `0 / 6` | `6 / 6` |
 | Seeded Defects Missed | `6 / 6` | `0 / 6` |
 | False Positives (Clean Controls) | `0 / 2` | `0 / 2` |
-| Reproduction Completeness | `0.0%` | `100.0%` |
-| Evidence Completeness | `0.0%` | `100.0%` |
+| Reproduction Completeness *(6 seeded targets)* | `0.0%` | `100.0%` |
+| Evidence Completeness *(all 8 targets)* | `0.0%` | `100.0%` |
 | Unsupported Claims | `0` | `0` |
-| Wall-Clock Execution Time | `15.77 ms` | `2137.27 ms` (includes 8 validator subprocesses) |
+| Wall-Clock Execution Time | `0.18 ms` | `1934.0 ms` (includes 8 validator subprocesses) |
 
-**Methodology Limitations (Explicitly Disclosed):** Deterministic scripted protocol harness on local synthetic fixtures (`N=8`), strictly separate from `qualification/`. Does not substitute for a live multi-model human-blinded agent evaluation, and makes no claim of universal superiority.
-
-## 4. Commercial Package Receipt
+## 5. Commercial Package Receipt
 
 - **Package Path:** `dist/kirion-break-smith-1.0.0-rc.1.zip`
-- **Size:** `38,494` bytes (`12` allowlisted files under `break-smith/`)
-- **SHA-256:** `f26a68757795e3f95369781070a3de55203c4146b09e26204410b12222275649`
+- **Size:** `41,592` bytes (`12` allowlisted files under `break-smith/`)
+- **SHA-256:** `80e777cf87dc78b4521e0cf7c2e4a10b83d237cac1433bd939d60b44f4887825`
 - **Sidecar Checksum:** `dist/kirion-break-smith-1.0.0-rc.1.zip.sha256`
 - **Manifest:** `dist/package-manifest.json`
-- **Source Commit SHA:** `00b0100aafc999b04750446e43856065edf18580`
-- **Distribution Tree SHA:** `0f25d8abd1e36ade87924f3b9117df8c4be4852a`
+- **Source Commit SHA:** `77cdb67383298b185e13c9e6c76d9f892a4ff2d9`
+- **Distribution Tree SHA:** `e8930e3d7f99e1c0c6e174e7a562263d89a71bb6`

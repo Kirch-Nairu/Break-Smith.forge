@@ -1,9 +1,9 @@
 {
   "summary": {
-    "source_revision": "f40f852317617b4d4a29bcc30d49e9ede0181cee",
-    "executed_at": "2026-12-21T20:08:56Z",
+    "source_revision": "77cdb67383298b185e13c9e6c76d9f892a4ff2d9",
+    "executed_at": "2026-12-21T20:16:21Z",
     "environment": "Python 3.13.5 / Windows-11-10.0.26300-SP0",
-    "elapsed_ms": 5795.17,
+    "elapsed_ms": 9175.57,
     "canonical_families_covered": 13,
     "seeded_defects_total": 13,
     "seeded_defects_detected": 13,
@@ -66,7 +66,7 @@
       "defect_detected": true,
       "validator_exit_code": 0,
       "validator_valid": true,
-      "observed_output": "Race oversell observed: wins=2, available=-1, holders=['buyer-2', 'buyer-1']"
+      "observed_output": "Race oversell observed: wins=2, available=-1, holders=['buyer-1', 'buyer-2']"
     },
     {
       "scenario": "idempotency-replay",

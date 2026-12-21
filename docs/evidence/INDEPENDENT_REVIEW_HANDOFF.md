@@ -1,6 +1,6 @@
 # Independent Reviewer & Engineer Handoff — Kirion Break Smith `1.0.0-rc.1`
 
-> **Authority Boundary:** Writer verification does **not** establish independent review, release acceptance, merge approval, or marketplace publication. Final technical acceptance, licensing, integration, and commercial release authority belong exclusively to Engineer Kirch Ivan Balite.
+> **Authority Boundary:** Writer verification and internal fresh-context OperationForge Council reviews do **not** establish final human acceptance, merge approval, or marketplace publication. Final technical acceptance, licensing, integration, and commercial release authority belong exclusively to Engineer Kirch Ivan Balite.
 
 ## 1. Candidate Identity
 
@@ -8,10 +8,10 @@
 - **Implementation Branch:** `KIRCH-BREAK-SMITH-R1-COMMERCIALIZATION`
 - **Foundation Parent Commit:** `91d01669eb4f29d6c763cdf98fab75fa84682eb7` (PR #1 DRAFT untouched)
 - **Main Branch:** `a08a2aab64d3614cff9242e94e673470b7ccfab3` (untouched)
-- **Frozen Source Commit for ZIP Build:** `00b0100aafc999b04750446e43856065edf18580`
-- **Distribution Tree SHA (`HEAD:break-smith`):** `0f25d8abd1e36ade87924f3b9117df8c4be4852a`
-- **Package ZIP:** `dist/kirion-break-smith-1.0.0-rc.1.zip`
-- **Package SHA-256:** `f26a68757795e3f95369781070a3de55203c4146b09e26204410b12222275649`
+- **Frozen Source Commit for ZIP Build:** `77cdb67383298b185e13c9e6c76d9f892a4ff2d9`
+- **Distribution Tree SHA (`HEAD:break-smith`):** `e8930e3d7f99e1c0c6e174e7a562263d89a71bb6` *(unchanged between `77cdb67` and final evidence wrapper commit)*
+- **Package ZIP:** `dist/kirion-break-smith-1.0.0-rc.1.zip` (`41,592` bytes, `12` files)
+- **Package SHA-256:** `80e777cf87dc78b4521e0cf7c2e4a10b83d237cac1433bd939d60b44f4887825`
 
 ## 2. Independent Verification Reproduction Commands
 
@@ -20,32 +20,29 @@ An independent reviewer can verify the exact frozen candidate from a clean check
 ```bash
 # Confirm break-smith/ tree matches the packaged build byte-for-byte
 git rev-parse HEAD:break-smith
-# Expected: 0f25d8abd1e36ade87924f3b9117df8c4be4852a
+# Expected: e8930e3d7f99e1c0c6e174e7a562263d89a71bb6
 
-# Run deterministic validator & distribution-integrity unit tests
+# Run deterministic validator, red-team, and distribution-integrity tests
 python -m unittest discover -s tests -v
 
-# Run full synthetic qualification corpus (10 seeded, 10 controls, 1 blocked, 11 malformed)
+# Run full 13-family synthetic qualification corpus (13 seeded, 13 blind controls, PLANNING_ONLY + BLOCKED, 19 malformed)
 python qualification/run_qualification.py
 
-# Run separate held-out comparative benchmark (N=8)
+# Run separate held-out comparative benchmark (N=8) and verify a single emitted reproduction command
 python benchmark/run_benchmark.py
+python benchmark/run_benchmark.py --mode break-smith --target session-token
 
-# Independently verify ZIP checksum, clean temp extraction, links, leak scan, and CLI execution
-python scripts/verify_package.py
+# Independently verify ZIP checksum, git tree custody, clean temp extraction, per-file SHA-256, leak scan, and CLI runs under -O
+python -O scripts/verify_package.py
 ```
 
-## 3. Independent Review Checklist
+## 3. Council Audit History
 
-- [ ] Inspect `break-smith/SKILL.md` frontmatter, product separation, non-mutating rule, and safety refusal gates.
-- [ ] Review `break-smith/scripts/validate_break_mission.py` for contract alignment with `break-smith/references/execution-contract.md`, edge-case safety, and zero external dependencies.
-- [ ] Confirm `break-smith/` contains zero internal governance references, credentials, or unrelated development artifacts.
-- [ ] Inspect `commercial/AGENSI_LISTING.md` and the four PNG assets under `commercial/assets/` for claim accuracy and visual quality.
-- [ ] Verify semantic naming compliance across shipped artifacts.
+See [COUNCIL_AUDIT_AND_REBUILD_REPORT.md](COUNCIL_AUDIT_AND_REBUILD_REPORT.md) for the complete unconcealed record of Round 1 (3 fresh-context seats), Rebuild 1, Round 2 Re-Review (3 fresh-context seats), Rebuild 2, and final Round 3 verification.
 
 ## 4. Required Engineer Decisions Before Commercial Release
 
-1. **License Selection (`break-smith/LICENSE.txt`):** Currently set to `All Rights Reserved — Commercial License Pending Owner Selection`. Select final license text (e.g., Commercial Single-Seat / Team EULA vs. Source-Available vs. Open Source) before public distribution, and rebuild/re-sign the ZIP once finalized.
+1. **License Selection (`break-smith/LICENSE.txt`):** Currently set to `All Rights Reserved — Commercial License Pending Owner Selection`. Select final license text before public distribution, and rebuild/re-hash the ZIP once finalized.
 2. **Pricing & Tier Approval:** Review suggested launch pricing in `commercial/AGENSI_LISTING.md` (\$19–\$29 individual launch; \$79–\$119 optional team pack).
 3. **Branch Integration:** Decide merge sequencing between PR #1 (`KIRCH-BREAK-SMITH-FOUNDATION`) and `KIRCH-BREAK-SMITH-R1-COMMERCIALIZATION` into `main`.
 4. **Live Multi-Model Evaluation (Optional):** Decide whether to authorize budget for a live multi-model LLM blinded evaluation (per `docs/qualification.md`) prior to or after initial release.
@@ -53,4 +50,4 @@ python scripts/verify_package.py
 
 ## 5. Writer-Side Disposition
 
-**RELEASE CANDIDATE WITH LIMITATIONS** *(specifically: commercial license terms remain pending Engineer selection in `break-smith/LICENSE.txt`, live multi-model LLM trials are `NOT_RUN`, and independent non-author review has not yet been performed).* All writer-side implementation, validation, qualification, packaging, clean-extraction verification, and commercial preparation criteria are complete.
+**RELEASE CANDIDATE WITH LIMITATIONS** *(commercial license terms pending Engineer selection in `break-smith/LICENSE.txt`, live multi-model LLM trial `NOT_RUN`, and final Engineer human acceptance pending).* All writer-side implementation, multi-round Council adversarial hardening, qualification (`13/13` families), held-out benchmark (`N=8`), packaging, and `python -O` clean-extraction verification criteria are complete.
