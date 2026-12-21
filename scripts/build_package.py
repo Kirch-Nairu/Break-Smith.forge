@@ -3,14 +3,13 @@
 
 Packages ONLY the standalone customer distribution directory (break-smith/) with
 normalized ZIP metadata, excluding caches and internal development artifacts.
-Emits:
-- dist/kirion-break-smith-1.0.0-rc.1.zip
-- dist/kirion-break-smith-1.0.0-rc.1.zip.sha256
-- dist/package-manifest.json
+Fails closed on symlinks, path escapes, allowlist mismatches, or dirty git state
+under break-smith/ (unless --allow-dirty is explicitly passed).
 """
 
 from __future__ import annotations
 
+import argparse
 import hashlib
 import json
 from pathlib import Path
@@ -54,16 +53,32 @@ def _git_output(args: list[str]) -> str:
     return res.stdout.strip() if res.returncode == 0 else "UNVERIFIED"
 
 
-def build_package() -> dict:
+def build_package(*, allow_dirty: bool = False) -> dict:
     if not SOURCE_DIR.is_dir():
         raise FileNotFoundError(f"Distribution directory missing: {SOURCE_DIR}")
 
-    # Ensure no stray unexpected files exist inside break-smith/ (ignoring __pycache__)
-    discovered = sorted(
-        p.relative_to(SOURCE_DIR).as_posix()
-        for p in SOURCE_DIR.rglob("*")
-        if p.is_file() and "__pycache__" not in p.parts and not p.name.endswith(".pyc")
-    )
+    dirty_status = _git_output(["status", "--porcelain", "--", "break-smith"])
+    working_tree_dirty = bool(dirty_status and dirty_status != "UNVERIFIED")
+    if working_tree_dirty and not allow_dirty:
+        raise RuntimeError(
+            "Refusing to package dirty working tree under break-smith/. "
+            f"Commit changes first or pass --allow-dirty.\n{dirty_status}"
+        )
+
+    source_root_resolved = SOURCE_DIR.resolve()
+    discovered: list[str] = []
+    for entry in SOURCE_DIR.rglob("*"):
+        if "__pycache__" in entry.parts or entry.name.endswith(".pyc"):
+            continue
+        if entry.is_symlink():
+            raise RuntimeError(f"Symlink prohibited inside break-smith/: {entry}")
+        if entry.is_file():
+            resolved = entry.resolve()
+            if not resolved.is_relative_to(source_root_resolved):
+                raise RuntimeError(f"Path escapes break-smith/ root: {entry}")
+            discovered.append(entry.relative_to(SOURCE_DIR).as_posix())
+
+    discovered.sort()
     expected = sorted(ALLOWED_REL_PATHS)
     if discovered != expected:
         extra = sorted(set(discovered) - set(expected))
@@ -107,6 +122,7 @@ def build_package() -> dict:
         "source_commit_sha": _git_output(["rev-parse", "HEAD"]),
         "source_branch": _git_output(["rev-parse", "--abbrev-ref", "HEAD"]),
         "break_smith_tree_sha": _git_output(["rev-parse", "HEAD:break-smith"]),
+        "working_tree_dirty": working_tree_dirty,
         "file_count": len(file_entries),
         "files": file_entries,
     }
@@ -115,8 +131,15 @@ def build_package() -> dict:
     return manifest
 
 
-def main() -> int:
-    manifest = build_package()
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="Build deterministic Kirion Break Smith ZIP package.")
+    parser.add_argument(
+        "--allow-dirty",
+        action="store_true",
+        help="Allow packaging uncommitted working tree edits (recorded as working_tree_dirty=true).",
+    )
+    args = parser.parse_args(argv)
+    manifest = build_package(allow_dirty=args.allow_dirty)
     print(json.dumps(manifest, indent=2))
     return 0
 

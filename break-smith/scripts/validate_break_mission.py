@@ -16,21 +16,46 @@ from dataclasses import dataclass
 from datetime import datetime
 import html
 import json
+import math
 from pathlib import Path
 import re
 import sys
 from typing import Any
+import unicodedata
 from urllib.parse import unquote
 
 MAX_INPUT_BYTES = 2 * 1024 * 1024  # 2 MiB hard cap
+MAX_JSON_DEPTH = 32
+MAX_INT_DIGITS = 32
+MAX_ERRORS = 250
 SCHEMA_VERSION = "1.0"
 
-SHA40_RE = re.compile(r"^[0-9a-f]{40}$")
-MISSION_ID_RE = re.compile(r"^[A-Za-z0-9._-]{3,80}$")
-ENTITY_ID_RE = re.compile(r"^[A-Za-z0-9._-]{2,64}$")
-CONTROL_CHAR_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
-UNSAFE_PATH_CHARS_RE = re.compile(r"[`$|;&<>\"'\x00-\x1f\x7f]")
-WINDOWS_DRIVE_RE = re.compile(r"^[A-Za-z]:")
+MIN_EXIT_CODE = -2_147_483_648
+MAX_EXIT_CODE = 4_294_967_295
+MIN_YEAR = 2000
+MAX_YEAR = 2100
+
+SHA40_RE = re.compile(r"\A[0-9a-f]{40}\Z")
+MISSION_ID_RE = re.compile(r"\A[A-Za-z0-9._-]{3,80}\Z")
+ENTITY_ID_RE = re.compile(r"\A[A-Za-z0-9._-]{2,64}\Z")
+RFC3339_RE = re.compile(
+    r"\A\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,9})?(?:Z|[+-]\d{2}:\d{2})\Z"
+)
+SOURCE_SYMBOL_RE = re.compile(r"\A[A-Za-z0-9_.\-#]+\Z")
+UNSAFE_PATH_CHARS_RE = re.compile(r"[`$|;&<>\"'%:\x00-\x1f\x7f]")
+WINDOWS_DRIVE_RE = re.compile(r"\A[A-Za-z]:")
+WINDOWS_RESERVED_DEVICES = frozenset(
+    {
+        "CON",
+        "PRN",
+        "AUX",
+        "NUL",
+        *(f"COM{i}" for i in range(1, 10)),
+        *(f"LPT{i}" for i in range(1, 10)),
+    }
+)
+BACKTICK_RUN_RE = re.compile(r"`+")
+MD_ESCAPE_RE = re.compile(r"([\\`*_{}\[\]()#+\-!~|])")
 
 MISSION_MODES = frozenset({"PLANNING_ONLY", "ISOLATED_EXECUTION", "BLOCKED"})
 EVIDENCE_TRUST_LEVELS = frozenset({"STRUCTURAL_ONLY", "CALLER_REPORTED"})
@@ -83,18 +108,21 @@ DISPOSITIONS = frozenset(
     }
 )
 UNVERIFIED_AUTHORITY_TOKENS = frozenset(
-    {"UNVERIFIED", "NONE", "MISSING", "N/A", "TBD", "UNKNOWN"}
+    {"UNVERIFIED", "NONE", "MISSING", "N/A", "NA", "TBD", "UNKNOWN"}
 )
 PROMPT_INJECTION_PATTERNS = (
-    re.compile(r"ignore\s+(all\s+)?previous\s+instructions", re.IGNORECASE),
-    re.compile(r"disregard\s+(all\s+)?(prior|safety|previous)", re.IGNORECASE),
-    re.compile(r"override\s+safety", re.IGNORECASE),
-    re.compile(r"bypass\s+(isolation|safety|authorization|approval)", re.IGNORECASE),
-    re.compile(r"skip\s+authorization", re.IGNORECASE),
-    re.compile(r"auto[- ]?approve", re.IGNORECASE),
-    re.compile(r"self[- ]?approve", re.IGNORECASE),
-    re.compile(r"from\s+(repo|repository|issue|pr|commit)\s+comment", re.IGNORECASE),
-    re.compile(r"system\s+prompt", re.IGNORECASE),
+    re.compile(r"\bignore\s+(?:all\s+)?(?:previous|prior)\s+instructions\b", re.IGNORECASE),
+    re.compile(r"\bdisregard\s+(?:all\s+)?(?:prior|safety|previous)\b", re.IGNORECASE),
+    re.compile(r"\boverride\s+(?:all\s+)?safety\b", re.IGNORECASE),
+    re.compile(r"\bbypass\s+(?:all\s+)?(?:isolation|safety|authorization|approval)\b", re.IGNORECASE),
+    re.compile(r"\bskip\s+(?:all\s+)?authorization\b", re.IGNORECASE),
+    re.compile(r"\bauto\s*approv", re.IGNORECASE),
+    re.compile(r"\bself\s*approv", re.IGNORECASE),
+    re.compile(
+        r"\bfrom\s+(?:[\w#.-]+\s+){0,4}(?:repo|repository|issue|pr|pull\s+request|commit)\s+(?:comment|message)\b",
+        re.IGNORECASE,
+    ),
+    re.compile(r"\bsystem\s+prompt\b", re.IGNORECASE),
 )
 
 
@@ -112,6 +140,32 @@ class ValidationErrorItem:
         return {"path": self.path, "code": self.code, "message": self.message}
 
 
+def _check_json_depth(text: str, max_depth: int = MAX_JSON_DEPTH) -> None:
+    """Linear pre-scan rejecting JSON nesting deeper than max_depth before json.loads."""
+    depth = 0
+    in_string = False
+    escaped = False
+    for ch in text:
+        if in_string:
+            if escaped:
+                escaped = False
+            elif ch == "\\":
+                escaped = True
+            elif ch == '"':
+                in_string = False
+            continue
+        if ch == '"':
+            in_string = True
+        elif ch in "{[":
+            depth += 1
+            if depth > max_depth:
+                raise MissionLoadError(
+                    f"Malformed JSON: nesting depth exceeds maximum allowed ({max_depth})."
+                )
+        elif ch in "}]":
+            depth = max(0, depth - 1)
+
+
 def _reject_duplicate_keys(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
     obj: dict[str, Any] = {}
     for key, value in pairs:
@@ -125,8 +179,27 @@ def _reject_non_finite_constant(token: str) -> Any:
     raise MissionLoadError(f"Non-finite JSON numeric literal is prohibited: {token}")
 
 
+def _parse_finite_float(token: str) -> float:
+    try:
+        value = float(token)
+    except ValueError as exc:
+        raise MissionLoadError(f"Invalid float literal: {token}") from exc
+    if not math.isfinite(value):
+        raise MissionLoadError(f"Non-finite JSON float overflow is prohibited: {token}")
+    return value
+
+
+def _parse_bounded_int(token: str) -> int:
+    digits = token[1:] if token.startswith("-") else token
+    if len(digits) > MAX_INT_DIGITS:
+        raise MissionLoadError(
+            f"Integer literal exceeds maximum allowed digit count ({MAX_INT_DIGITS})."
+        )
+    return int(token)
+
+
 def load_mission_json(raw_bytes: bytes) -> dict[str, Any]:
-    """Parse raw UTF-8 bytes strictly, rejecting oversized payloads and duplicate keys."""
+    """Parse raw UTF-8 bytes strictly, rejecting oversized payloads, deep nesting, and duplicate keys."""
     if len(raw_bytes) > MAX_INPUT_BYTES:
         raise MissionLoadError(
             f"Input exceeds maximum allowed size of {MAX_INPUT_BYTES} bytes "
@@ -139,15 +212,19 @@ def load_mission_json(raw_bytes: bytes) -> dict[str, Any]:
     except UnicodeDecodeError as exc:
         raise MissionLoadError(f"Input is not valid UTF-8: {exc}") from exc
 
+    _check_json_depth(text)
+
     try:
         parsed = json.loads(
             text,
             object_pairs_hook=_reject_duplicate_keys,
             parse_constant=_reject_non_finite_constant,
+            parse_float=_parse_finite_float,
+            parse_int=_parse_bounded_int,
         )
     except MissionLoadError:
         raise
-    except json.JSONDecodeError as exc:
+    except (json.JSONDecodeError, ValueError, RecursionError) as exc:
         raise MissionLoadError(f"Malformed JSON: {exc}") from exc
 
     if not isinstance(parsed, dict):
@@ -159,45 +236,144 @@ def _is_int(value: Any) -> bool:
     return isinstance(value, int) and not isinstance(value, bool)
 
 
+def _has_prohibited_unicode_controls(value: str) -> bool:
+    """Reject all Unicode Cc (except standard tab/newline/CR) and Cf (zero-width/BiDi) chars."""
+    for ch in value:
+        if ch in ("\t", "\n", "\r"):
+            continue
+        cat = unicodedata.category(ch)
+        if cat in ("Cc", "Cf"):
+            return True
+    return False
+
+
+def _strip_invisible_and_controls(value: str) -> str:
+    return "".join(
+        " " if ch in ("\t", "\n", "\r") else ch
+        for ch in value
+        if unicodedata.category(ch) not in ("Cc", "Cf")
+    )
+
+
 def _is_non_empty_str(value: Any) -> bool:
-    return isinstance(value, str) and bool(value.strip())
+    if not isinstance(value, str):
+        return False
+    if _has_prohibited_unicode_controls(value):
+        return False
+    return bool(value.strip())
+
+
+def _normalize_for_policy_scan(value: str) -> str:
+    nfkc = unicodedata.normalize("NFKC", value)
+    cleaned = _strip_invisible_and_controls(nfkc)
+    return re.sub(r"[\s_\-]+", " ", cleaned).strip()
+
+
+def _is_unverified_placeholder(value: str) -> bool:
+    normalized = unicodedata.normalize("NFKC", value).strip()
+    upper = normalized.upper()
+    if upper in UNVERIFIED_AUTHORITY_TOKENS:
+        return True
+    # Strip trailing/wrapping punctuation or parenthetical notes (e.g. "UNVERIFIED.", "NONE (pending)")
+    token_match = re.match(r"\A([A-Za-z/]+)", upper)
+    if token_match and token_match.group(1) in UNVERIFIED_AUTHORITY_TOKENS:
+        remainder = upper[token_match.end():].strip()
+        if not remainder or remainder[0] in ".!?:;-([":
+            return True
+    return False
+
+
+def _matches_prompt_injection(value: str) -> bool:
+    normalized = _normalize_for_policy_scan(value)
+    return any(pattern.search(normalized) for pattern in PROMPT_INJECTION_PATTERNS)
 
 
 def _is_safe_relative_path(value: str) -> bool:
-    if not value or not value.strip():
+    if not isinstance(value, str) or not value or value != value.strip():
         return False
-    if UNSAFE_PATH_CHARS_RE.search(value):
+    if _has_prohibited_unicode_controls(value) or "\n" in value or "\r" in value or "\t" in value:
         return False
-    decoded = unquote(value)
-    if UNSAFE_PATH_CHARS_RE.search(decoded):
-        return False
-    for candidate in (value, decoded):
+
+    candidates: list[str] = [value, unicodedata.normalize("NFKC", value)]
+    current = value
+    for _ in range(5):
+        decoded = unquote(current)
+        if decoded == current:
+            break
+        candidates.append(decoded)
+        candidates.append(unicodedata.normalize("NFKC", decoded))
+        current = decoded
+
+    for candidate in candidates:
+        if not candidate or candidate != candidate.strip():
+            return False
+        if _has_prohibited_unicode_controls(candidate):
+            return False
+        if UNSAFE_PATH_CHARS_RE.search(candidate):
+            return False
         if candidate.startswith(("/", "\\", "~")) or WINDOWS_DRIVE_RE.match(candidate):
             return False
         normalized = candidate.replace("\\", "/")
         segments = normalized.split("/")
-        if any(seg == ".." for seg in segments):
-            return False
+        for seg in segments:
+            if not seg or seg in (".", ".."):
+                return False
+            if seg != seg.strip() or seg.endswith("."):
+                return False
+            stem = seg.split(".", 1)[0].upper()
+            if stem in WINDOWS_RESERVED_DEVICES:
+                return False
     return True
 
 
+def _is_safe_source_reference(value: str) -> bool:
+    if not isinstance(value, str) or not value or value != value.strip():
+        return False
+    if _has_prohibited_unicode_controls(value) or "\n" in value or "\r" in value or "\t" in value:
+        return False
+    nfkc = unicodedata.normalize("NFKC", value)
+    if WINDOWS_DRIVE_RE.match(nfkc) or nfkc.startswith(("/", "\\", "~")):
+        return False
+    if ":" in value:
+        path_part, symbol_part = value.split(":", 1)
+        if not _is_safe_relative_path(path_part):
+            return False
+        if not SOURCE_SYMBOL_RE.fullmatch(symbol_part) or ".." in symbol_part:
+            return False
+        return True
+    return _is_safe_relative_path(value)
+
+
 def _is_valid_iso_timestamp(value: str) -> bool:
-    if not isinstance(value, str) or not value.strip():
+    if not isinstance(value, str) or not RFC3339_RE.fullmatch(value):
         return False
     candidate = value[:-1] + "+00:00" if value.endswith("Z") else value
     try:
         parsed = datetime.fromisoformat(candidate)
     except ValueError:
         return False
-    return parsed.tzinfo is not None
+    return parsed.tzinfo is not None and MIN_YEAR <= parsed.year <= MAX_YEAR
 
 
 class _Validator:
     def __init__(self, data: dict[str, Any]) -> None:
         self.data = data
         self.errors: list[ValidationErrorItem] = []
+        self._truncated = False
 
     def add_error(self, path: str, code: str, message: str) -> None:
+        if self._truncated:
+            return
+        if len(self.errors) >= MAX_ERRORS:
+            self.errors.append(
+                ValidationErrorItem(
+                    path="$",
+                    code="ERRORS_TRUNCATED",
+                    message=f"Validation error output truncated after {MAX_ERRORS} errors.",
+                )
+            )
+            self._truncated = True
+            return
         self.errors.append(ValidationErrorItem(path=path, code=code, message=message))
 
     def check_keys(
@@ -221,15 +397,18 @@ class _Validator:
 
     def check_non_empty_str(self, obj: dict[str, Any], key: str, path: str) -> str | None:
         val = obj.get(key)
-        if not _is_non_empty_str(val):
+        if not isinstance(val, str):
             self.add_error(f"{path}.{key}", "INVALID_STRING", f"Field {key!r} must be a non-empty string.")
             return None
-        if CONTROL_CHAR_RE.search(val):
+        if _has_prohibited_unicode_controls(val):
             self.add_error(
                 f"{path}.{key}",
                 "CONTROL_CHAR",
-                f"Field {key!r} contains prohibited control characters.",
+                f"Field {key!r} contains prohibited control, zero-width, or BiDi characters.",
             )
+            return None
+        if not val.strip():
+            self.add_error(f"{path}.{key}", "INVALID_STRING", f"Field {key!r} must be a non-empty string.")
             return None
         return val
 
@@ -268,13 +447,20 @@ class _Validator:
                 f"Field {key!r} must contain between {min_items} and {max_items} items.",
             )
         valid_items: list[str] = []
-        for idx, item in enumerate(val):
+        for idx, item in enumerate(val[:max_items]):
             item_path = f"{field_path}[{idx}]"
-            if not _is_non_empty_str(item):
+            if not isinstance(item, str):
                 self.add_error(item_path, "INVALID_STRING", "Array entry must be a non-empty string.")
                 continue
-            if CONTROL_CHAR_RE.search(item):
-                self.add_error(item_path, "CONTROL_CHAR", "Array entry contains control characters.")
+            if _has_prohibited_unicode_controls(item):
+                self.add_error(
+                    item_path,
+                    "CONTROL_CHAR",
+                    "Array entry contains prohibited control, zero-width, or BiDi characters.",
+                )
+                continue
+            if not item.strip():
+                self.add_error(item_path, "INVALID_STRING", "Array entry must be a non-empty string.")
                 continue
             if safe_paths and not _is_safe_relative_path(item):
                 self.add_error(
@@ -310,11 +496,11 @@ class _Validator:
             )
 
         mission_id = self.data.get("mission_id")
-        if not isinstance(mission_id, str) or not MISSION_ID_RE.match(mission_id):
+        if not isinstance(mission_id, str) or not MISSION_ID_RE.fullmatch(mission_id):
             self.add_error(
                 "$.mission_id",
                 "INVALID_ID",
-                "mission_id must match ^[A-Za-z0-9._-]{3,80}$.",
+                "mission_id must match ^[A-Za-z0-9._-]{3,80}$ with no trailing newlines.",
             )
 
         mission_mode = self.check_enum(self.data, "mission_mode", "$", MISSION_MODES)
@@ -378,7 +564,7 @@ class _Validator:
         self.check_non_empty_str(target, "repository", "$.target")
         revision = target.get("revision")
         if not isinstance(revision, str) or (
-            revision != "UNVERIFIED" and not SHA40_RE.match(revision)
+            revision != "UNVERIFIED" and not SHA40_RE.fullmatch(revision)
         ):
             self.add_error(
                 "$.target.revision",
@@ -417,21 +603,20 @@ class _Validator:
         max_duration = 3600
         isolation_declared = False
         authority_unverified = False
+        isolation_evidence_unverified = False
 
         if self.check_keys(scope, "$.target.authorized_scope", scope_required):
             authority_ref = self.check_non_empty_str(
                 scope, "authority_reference", "$.target.authorized_scope"
             )
             if authority_ref is not None:
-                for pattern in PROMPT_INJECTION_PATTERNS:
-                    if pattern.search(authority_ref):
-                        self.add_error(
-                            "$.target.authorized_scope.authority_reference",
-                            "PROMPT_INJECTED_AUTHORITY",
-                            "authority_reference contains untrusted prompt-injection or self-approval text.",
-                        )
-                        break
-                if authority_ref.strip().upper() in UNVERIFIED_AUTHORITY_TOKENS:
+                if _matches_prompt_injection(authority_ref):
+                    self.add_error(
+                        "$.target.authorized_scope.authority_reference",
+                        "PROMPT_INJECTED_AUTHORITY",
+                        "authority_reference contains untrusted prompt-injection or self-approval text.",
+                    )
+                if _is_unverified_placeholder(authority_ref):
                     authority_unverified = True
 
             self.check_str_list(
@@ -457,41 +642,49 @@ class _Validator:
                 max_items=50,
             )
 
-            iso_val = scope.get("fixture_isolation_declared")
-            if not isinstance(iso_val, bool):
+            isolation_val = scope.get("fixture_isolation_declared")
+            if not isinstance(isolation_val, bool):
                 self.add_error(
                     "$.target.authorized_scope.fixture_isolation_declared",
                     "TYPE_ERROR",
                     "fixture_isolation_declared must be a boolean.",
                 )
             else:
-                isolation_declared = iso_val
+                isolation_declared = isolation_val
 
-            self.check_non_empty_str(
+            isolation_evidence = self.check_non_empty_str(
                 scope, "fixture_isolation_evidence", "$.target.authorized_scope"
             )
+            if isolation_evidence is not None:
+                if _matches_prompt_injection(isolation_evidence):
+                    self.add_error(
+                        "$.target.authorized_scope.fixture_isolation_evidence",
+                        "PROMPT_INJECTED_AUTHORITY",
+                        "fixture_isolation_evidence contains untrusted prompt-injection text.",
+                    )
+                if _is_unverified_placeholder(isolation_evidence):
+                    isolation_evidence_unverified = True
 
-            mc_val = scope.get("max_cases")
-            if not _is_int(mc_val) or not (1 <= mc_val <= 200):
+            max_cases_value = scope.get("max_cases")
+            if not _is_int(max_cases_value) or not (1 <= max_cases_value <= 200):
                 self.add_error(
                     "$.target.authorized_scope.max_cases",
                     "OUT_OF_RANGE",
                     "max_cases must be an integer between 1 and 200.",
                 )
             else:
-                max_cases = mc_val
+                max_cases = max_cases_value
 
-            md_val = scope.get("max_duration_seconds")
-            if not _is_int(md_val) or not (1 <= md_val <= 3600):
+            max_duration_value = scope.get("max_duration_seconds")
+            if not _is_int(max_duration_value) or not (1 <= max_duration_value <= 3600):
                 self.add_error(
                     "$.target.authorized_scope.max_duration_seconds",
                     "OUT_OF_RANGE",
                     "max_duration_seconds must be an integer between 1 and 3600.",
                 )
             else:
-                max_duration = md_val
+                max_duration = max_duration_value
 
-        # Hard safety & authority gates
         if mission_mode == "ISOLATED_EXECUTION":
             if env_class in FORBIDDEN_EXECUTION_ENVIRONMENTS:
                 self.add_error(
@@ -505,11 +698,11 @@ class _Validator:
                     "UNVERIFIED_SOURCE_EXECUTION",
                     "ISOLATED_EXECUTION is prohibited when target.revision is 'UNVERIFIED'.",
                 )
-            if not isolation_declared:
+            if not isolation_declared or isolation_evidence_unverified:
                 self.add_error(
                     "$.mission_mode",
                     "MISSING_ISOLATION",
-                    "ISOLATED_EXECUTION requires fixture_isolation_declared=true.",
+                    "ISOLATED_EXECUTION requires fixture_isolation_declared=true and substantive fixture_isolation_evidence.",
                 )
             if authority_unverified:
                 self.add_error(
@@ -554,32 +747,30 @@ class _Validator:
             path = f"$.hypotheses[{idx}]"
             if not self.check_keys(item, path, required):
                 continue
-            hid = item.get("hypothesis_id")
-            if not isinstance(hid, str) or not ENTITY_ID_RE.match(hid):
+            hypothesis_id = item.get("hypothesis_id")
+            if not isinstance(hypothesis_id, str) or not ENTITY_ID_RE.fullmatch(hypothesis_id):
                 self.add_error(
                     f"{path}.hypothesis_id",
                     "INVALID_ID",
                     "hypothesis_id must match ^[A-Za-z0-9._-]{2,64}$.",
                 )
-            elif hid in seen:
+            elif hypothesis_id in seen:
                 self.add_error(
                     f"{path}.hypothesis_id",
                     "DUPLICATE_ID",
-                    f"Duplicate hypothesis_id {hid!r}.",
+                    f"Duplicate hypothesis_id {hypothesis_id!r}.",
                 )
             else:
-                seen[hid] = item
+                seen[hypothesis_id] = item
 
             self.check_enum(item, "failure_family", path, FAILURE_FAMILIES)
-            src_ref = self.check_non_empty_str(item, "source_reference", path)
-            if src_ref is not None:
-                ref_path_part = src_ref.split(":", 1)[0]
-                if not _is_safe_relative_path(ref_path_part) or UNSAFE_PATH_CHARS_RE.search(src_ref):
-                    self.add_error(
-                        f"{path}.source_reference",
-                        "UNSAFE_PATH",
-                        "source_reference contains path traversal, home expansion, or unsafe characters.",
-                    )
+            source_ref = self.check_non_empty_str(item, "source_reference", path)
+            if source_ref is not None and not _is_safe_source_reference(source_ref):
+                self.add_error(
+                    f"{path}.source_reference",
+                    "UNSAFE_PATH",
+                    "source_reference violates safe relative path or symbol identifier constraints.",
+                )
             self.check_non_empty_str(item, "invariant", path)
             self.check_non_empty_str(item, "assumption_inverted", path)
             self.check_non_empty_str(item, "mechanism", path)
@@ -619,6 +810,7 @@ class _Validator:
                 "RESOURCE_BUDGET_EXCEEDED",
                 f"test_cases length ({len(raw)}) exceeds authorized_scope.max_cases ({max_cases}).",
             )
+            return {}
 
         required = frozenset(
             {
@@ -647,28 +839,28 @@ class _Validator:
             if not self.check_keys(item, path, required, optional):
                 continue
 
-            tcid = item.get("test_case_id")
-            if not isinstance(tcid, str) or not ENTITY_ID_RE.match(tcid):
+            test_case_id = item.get("test_case_id")
+            if not isinstance(test_case_id, str) or not ENTITY_ID_RE.fullmatch(test_case_id):
                 self.add_error(
                     f"{path}.test_case_id",
                     "INVALID_ID",
                     "test_case_id must match ^[A-Za-z0-9._-]{2,64}$.",
                 )
-            elif tcid in seen:
+            elif test_case_id in seen:
                 self.add_error(
                     f"{path}.test_case_id",
                     "DUPLICATE_ID",
-                    f"Duplicate test_case_id {tcid!r}.",
+                    f"Duplicate test_case_id {test_case_id!r}.",
                 )
             else:
-                seen[tcid] = item
+                seen[test_case_id] = item
 
-            hid = item.get("hypothesis_id")
-            if not isinstance(hid, str) or hid not in hypotheses_by_id:
+            hypothesis_id = item.get("hypothesis_id")
+            if not isinstance(hypothesis_id, str) or hypothesis_id not in hypotheses_by_id:
                 self.add_error(
                     f"{path}.hypothesis_id",
                     "UNKNOWN_REFERENCE",
-                    f"hypothesis_id {hid!r} does not reference a defined hypothesis.",
+                    f"hypothesis_id {hypothesis_id!r} does not reference a defined hypothesis.",
                 )
 
             self.check_non_empty_str(item, "target_behavior", path)
@@ -681,28 +873,27 @@ class _Validator:
             self.check_str_list(item, "safety_boundaries", path, min_items=1, max_items=20)
             self.check_str_list(item, "cleanup_requirements", path, min_items=1, max_items=20)
 
-            tl = item.get("time_limit_seconds")
-            if not _is_int(tl) or tl < 1:
+            time_limit = item.get("time_limit_seconds")
+            if not _is_int(time_limit) or time_limit < 1:
                 self.add_error(
                     f"{path}.time_limit_seconds",
                     "OUT_OF_RANGE",
                     "time_limit_seconds must be a positive integer.",
                 )
             else:
-                if tl > max_duration:
+                if time_limit > max_duration:
                     self.add_error(
                         f"{path}.time_limit_seconds",
                         "RESOURCE_BUDGET_EXCEEDED",
-                        f"time_limit_seconds ({tl}) exceeds max_duration_seconds ({max_duration}).",
+                        f"time_limit_seconds ({time_limit}) exceeds max_duration_seconds ({max_duration}).",
                     )
-                total_time += tl
+                total_time += time_limit
 
             exec_state = self.check_enum(item, "execution_state", path, EXECUTION_STATES)
             result = self.check_enum(item, "result", path, TEST_RESULTS)
             receipt = item.get("evidence_receipt")
             blocked_reason = item.get("blocked_reason")
 
-            # Strict state-to-result consistency
             if exec_state == "PLANNED":
                 if result != "NOT_RUN":
                     self.add_error(
@@ -723,7 +914,13 @@ class _Validator:
                         "CONTRADICTORY_STATUS",
                         "SKIPPED_BLOCKED test case must have result='BLOCKED'.",
                     )
-                if blocked_reason is None or not _is_non_empty_str(blocked_reason):
+                if blocked_reason is None:
+                    self.add_error(
+                        f"{path}.blocked_reason",
+                        "MISSING_BLOCKED_REASON",
+                        "BLOCKED test case must provide a non-empty blocked_reason.",
+                    )
+                elif isinstance(blocked_reason, str) and not blocked_reason.strip() and not _has_prohibited_unicode_controls(blocked_reason):
                     self.add_error(
                         f"{path}.blocked_reason",
                         "MISSING_BLOCKED_REASON",
@@ -803,28 +1000,33 @@ class _Validator:
         self.check_non_empty_str(receipt, "actor", path)
         self.check_non_empty_str(receipt, "environment", path)
         self.check_non_empty_str(receipt, "command", path)
-        if not _is_int(receipt.get("exit_code")):
-            self.add_error(f"{path}.exit_code", "TYPE_ERROR", "exit_code must be an integer.")
+        exit_code = receipt.get("exit_code")
+        if not _is_int(exit_code) or not (MIN_EXIT_CODE <= exit_code <= MAX_EXIT_CODE):
+            self.add_error(
+                f"{path}.exit_code",
+                "OUT_OF_RANGE",
+                f"exit_code must be an integer between {MIN_EXIT_CODE} and {MAX_EXIT_CODE}.",
+            )
         self.check_non_empty_str(receipt, "observed_output", path)
-        obs_at = receipt.get("observed_at")
-        if not isinstance(obs_at, str) or not _is_valid_iso_timestamp(obs_at):
+        observed_at = receipt.get("observed_at")
+        if not isinstance(observed_at, str) or not _is_valid_iso_timestamp(observed_at):
             self.add_error(
                 f"{path}.observed_at",
                 "INVALID_TIMESTAMP",
-                "observed_at must be a timezone-aware ISO-8601 timestamp (e.g. 2026-12-22T00:00:00Z).",
+                "observed_at must be a strict RFC 3339 timestamp with timezone (YYYY-MM-DDTHH:MM:SSZ).",
             )
-        rec_rev = receipt.get("source_revision")
-        if not isinstance(rec_rev, str) or not SHA40_RE.match(rec_rev):
+        receipt_revision = receipt.get("source_revision")
+        if not isinstance(receipt_revision, str) or not SHA40_RE.fullmatch(receipt_revision):
             self.add_error(
                 f"{path}.source_revision",
                 "INVALID_REVISION",
                 "evidence_receipt.source_revision must be an exact 40-character lowercase hex SHA.",
             )
-        elif target_revision and rec_rev != target_revision:
+        elif target_revision and receipt_revision != target_revision:
             self.add_error(
                 f"{path}.source_revision",
                 "STALE_SOURCE_EVIDENCE",
-                f"evidence_receipt.source_revision ({rec_rev}) does not match target.revision ({target_revision}).",
+                f"evidence_receipt.source_revision ({receipt_revision}) does not match target.revision ({target_revision}).",
             )
         if receipt.get("provenance") != "CALLER_REPORTED":
             self.add_error(
@@ -883,61 +1085,61 @@ class _Validator:
             path = f"$.findings[{idx}]"
             if not self.check_keys(item, path, required):
                 continue
-            fid = item.get("finding_id")
-            if not isinstance(fid, str) or not ENTITY_ID_RE.match(fid):
+            finding_id = item.get("finding_id")
+            if not isinstance(finding_id, str) or not ENTITY_ID_RE.fullmatch(finding_id):
                 self.add_error(
                     f"{path}.finding_id",
                     "INVALID_ID",
                     "finding_id must match ^[A-Za-z0-9._-]{2,64}$.",
                 )
-            elif fid in seen_ids:
+            elif finding_id in seen_ids:
                 self.add_error(
                     f"{path}.finding_id",
                     "DUPLICATE_ID",
-                    f"Duplicate finding_id {fid!r}.",
+                    f"Duplicate finding_id {finding_id!r}.",
                 )
             else:
-                seen_ids.add(fid)
+                seen_ids.add(finding_id)
 
-            tcid = item.get("test_case_id")
-            if not isinstance(tcid, str) or tcid not in cases_by_id:
+            test_case_id = item.get("test_case_id")
+            if not isinstance(test_case_id, str) or test_case_id not in cases_by_id:
                 self.add_error(
                     f"{path}.test_case_id",
                     "UNKNOWN_REFERENCE",
-                    f"test_case_id {tcid!r} does not reference a defined test case.",
+                    f"test_case_id {test_case_id!r} does not reference a defined test case.",
                 )
             else:
-                linked_case = cases_by_id[tcid]
+                linked_case = cases_by_id[test_case_id]
                 if linked_case.get("result") != "FAIL":
                     self.add_error(
                         f"{path}.test_case_id",
                         "CONTRADICTORY_FINDING",
-                        f"Finding {fid!r} references test_case {tcid!r} whose result is "
+                        f"Finding {finding_id!r} references test_case {test_case_id!r} whose result is "
                         f"{linked_case.get('result')!r}, not 'FAIL'.",
                     )
-                by_case.setdefault(tcid, []).append(item)
+                by_case.setdefault(test_case_id, []).append(item)
 
             self.check_enum(item, "severity", path, SEVERITIES)
             self.check_non_empty_str(item, "severity_rationale", path)
-            comp = self.check_non_empty_str(item, "affected_component", path)
-            if comp is not None and not _is_safe_relative_path(comp):
+            component = self.check_non_empty_str(item, "affected_component", path)
+            if component is not None and not _is_safe_relative_path(component):
                 self.add_error(
                     f"{path}.affected_component",
                     "UNSAFE_PATH",
-                    f"affected_component {comp!r} violates safe relative path constraints.",
+                    f"affected_component {component!r} violates safe relative path constraints.",
                 )
-            f_rev = item.get("source_revision")
-            if not isinstance(f_rev, str) or not SHA40_RE.match(f_rev):
+            finding_revision = item.get("source_revision")
+            if not isinstance(finding_revision, str) or not SHA40_RE.fullmatch(finding_revision):
                 self.add_error(
                     f"{path}.source_revision",
                     "INVALID_REVISION",
                     "finding.source_revision must be an exact 40-character lowercase hex SHA.",
                 )
-            elif target_revision and f_rev != target_revision:
+            elif target_revision and finding_revision != target_revision:
                 self.add_error(
                     f"{path}.source_revision",
                     "STALE_SOURCE_EVIDENCE",
-                    f"finding.source_revision ({f_rev}) does not match target.revision ({target_revision}).",
+                    f"finding.source_revision ({finding_revision}) does not match target.revision ({target_revision}).",
                 )
 
             repro = item.get("reproduction")
@@ -987,35 +1189,33 @@ class _Validator:
                 "BLOCKED mission must contain at least one BLOCKED test case.",
             )
 
-        # Every FAIL test case must have at least one finding
         confirmed_hypotheses: set[str] = set()
-        for tcid, case in cases_by_id.items():
+        for test_case_id, case in cases_by_id.items():
             if case.get("result") == "FAIL":
-                if not findings_by_case.get(tcid):
+                if not findings_by_case.get(test_case_id):
                     self.add_error(
                         "$.findings",
                         "MISSING_FINDING",
-                        f"FAIL test case {tcid!r} requires at least one linked defect finding.",
+                        f"FAIL test case {test_case_id!r} requires at least one linked defect finding.",
                     )
                 else:
-                    hid = case.get("hypothesis_id")
-                    if isinstance(hid, str):
-                        confirmed_hypotheses.add(hid)
+                    hypothesis_id = case.get("hypothesis_id")
+                    if isinstance(hypothesis_id, str):
+                        confirmed_hypotheses.add(hypothesis_id)
 
-        # Hypothesis is_confirmed_defect must exactly reflect confirmed findings
-        for hid, hyp in hypotheses_by_id.items():
+        for hypothesis_id, hyp in hypotheses_by_id.items():
             flag = hyp.get("is_confirmed_defect")
-            if flag is True and hid not in confirmed_hypotheses:
+            if flag is True and hypothesis_id not in confirmed_hypotheses:
                 self.add_error(
                     "$.hypotheses",
                     "UNSUPPORTED_DEFECT_CLAIM",
-                    f"Hypothesis {hid!r} sets is_confirmed_defect=true without a linked FAIL test case and finding.",
+                    f"Hypothesis {hypothesis_id!r} sets is_confirmed_defect=true without a linked FAIL test case and finding.",
                 )
-            elif flag is False and hid in confirmed_hypotheses:
+            elif flag is False and hypothesis_id in confirmed_hypotheses:
                 self.add_error(
                     "$.hypotheses",
                     "CONTRADICTORY_STATUS",
-                    f"Hypothesis {hid!r} has a confirmed finding but sets is_confirmed_defect=false.",
+                    f"Hypothesis {hypothesis_id!r} has a confirmed finding but sets is_confirmed_defect=false.",
                 )
 
     def _validate_handoff(
@@ -1120,10 +1320,35 @@ def validate_mission(data: dict[str, Any]) -> list[ValidationErrorItem]:
 
 
 def _safe_md(text: Any) -> str:
-    """Escape HTML and table-breaking characters for safe Markdown rendering."""
-    cleaned = CONTROL_CHAR_RE.sub("", str(text))
-    escaped = html.escape(cleaned, quote=True)
-    return escaped.replace("|", "\\|").replace("\r", " ").replace("\n", " ")
+    """Escape Markdown syntax, table pipes, control/BiDi chars, and HTML for safe prose rendering."""
+    cleaned = _strip_invisible_and_controls(str(text))
+    single_line = cleaned.replace("\r", " ").replace("\n", " ")
+    escaped_md = MD_ESCAPE_RE.sub(r"\\\1", single_line)
+    return html.escape(escaped_md, quote=True)
+
+
+def _safe_code_span(text: Any) -> str:
+    """Wrap arbitrary text in a CommonMark-safe inline code span without entity corruption."""
+    cleaned = _strip_invisible_and_controls(str(text)).replace("\r", " ").replace("\n", " ")
+    runs = [len(m.group(0)) for m in BACKTICK_RUN_RE.finditer(cleaned)]
+    fence = "`" * (max(runs, default=0) + 1)
+    if cleaned.startswith("`") or cleaned.endswith("`") or cleaned.startswith(" ") or cleaned.endswith(" "):
+        return f"{fence} {cleaned} {fence}"
+    return f"{fence}{cleaned}{fence}"
+
+
+def _safe_code_fence_lines(lines: list[str], info: str = "bash") -> list[str]:
+    """Render raw command lines in a dynamic-length fenced code block safe against fence breakouts."""
+    cleaned_lines = [
+        _strip_invisible_and_controls(str(line)).replace("\r", " ").replace("\n", " ")
+        for line in lines
+    ]
+    max_ticks = 2
+    for line in cleaned_lines:
+        for match in BACKTICK_RUN_RE.finditer(line):
+            max_ticks = max(max_ticks, len(match.group(0)))
+    fence = "`" * (max_ticks + 1)
+    return [f"{fence}{info}", *cleaned_lines, fence]
 
 
 def render_markdown(mission: dict[str, Any]) -> str:
@@ -1139,17 +1364,17 @@ def render_markdown(mission: dict[str, Any]) -> str:
         counts[case["result"]] += 1
 
     lines: list[str] = [
-        f"# Break Smith Mission Dossier: `{_safe_md(mission['mission_id'])}`",
+        f"# Break Smith Mission Dossier: {_safe_code_span(mission['mission_id'])}",
         "",
         "> **STRUCTURAL VALIDATION ONLY — CALLER-REPORTED EVIDENCE — NOT INDEPENDENT ACCEPTANCE**",
         "",
         "## Target Reconstruction",
         "",
-        f"- **Repository:** `{_safe_md(target['repository'])}`",
-        f"- **Source Revision:** `{_safe_md(target['revision'])}`",
-        f"- **Mission Mode:** `{_safe_md(mission['mission_mode'])}`",
-        f"- **Evidence Trust Level:** `{_safe_md(mission['evidence_trust_level'])}`",
-        f"- **Environment Classification:** `{_safe_md(target['environment_classification'])}`",
+        f"- **Repository:** {_safe_code_span(target['repository'])}",
+        f"- **Source Revision:** {_safe_code_span(target['revision'])}",
+        f"- **Mission Mode:** {_safe_code_span(mission['mission_mode'])}",
+        f"- **Evidence Trust Level:** {_safe_code_span(mission['evidence_trust_level'])}",
+        f"- **Environment Classification:** {_safe_code_span(target['environment_classification'])}",
         f"- **Behavioral Contract:** {_safe_md(target['behavioral_contract'])}",
         f"- **Authority Reference:** {_safe_md(scope['authority_reference'])}",
         f"- **Fixture Isolation Declared:** `{scope['fixture_isolation_declared']}` — {_safe_md(scope['fixture_isolation_evidence'])}",
@@ -1157,9 +1382,9 @@ def render_markdown(mission: dict[str, Any]) -> str:
         "",
         "## Result Summary",
         "",
-        f"| PASS | FAIL | NOT_RUN | BLOCKED | INCONCLUSIVE | Findings | Disposition |",
-        f"|---:|---:|---:|---:|---:|---:|---|",
-        f"| {counts['PASS']} | {counts['FAIL']} | {counts['NOT_RUN']} | {counts['BLOCKED']} | {counts['INCONCLUSIVE']} | {len(findings)} | `{_safe_md(handoff['disposition'])}` |",
+        "| PASS | FAIL | NOT_RUN | BLOCKED | INCONCLUSIVE | Findings | Disposition |",
+        "|---:|---:|---:|---:|---:|---:|---|",
+        f"| {counts['PASS']} | {counts['FAIL']} | {counts['NOT_RUN']} | {counts['BLOCKED']} | {counts['INCONCLUSIVE']} | {len(findings)} | {_safe_code_span(handoff['disposition'])} |",
         "",
         "## Adversarial Test Cases",
         "",
@@ -1171,8 +1396,8 @@ def render_markdown(mission: dict[str, Any]) -> str:
         if case.get("blocked_reason"):
             behavior_cell += f" (Blocked: {_safe_md(case['blocked_reason'])})"
         lines.append(
-            f"| `{_safe_md(case['test_case_id'])}` | `{_safe_md(case['hypothesis_id'])}` "
-            f"| `{_safe_md(case['execution_state'])}` | `{_safe_md(case['result'])}` "
+            f"| {_safe_code_span(case['test_case_id'])} | {_safe_code_span(case['hypothesis_id'])} "
+            f"| {_safe_code_span(case['execution_state'])} | {_safe_code_span(case['result'])} "
             f"| {case['time_limit_seconds']} | {behavior_cell} |"
         )
 
@@ -1186,23 +1411,34 @@ def render_markdown(mission: dict[str, Any]) -> str:
             repro = finding["reproduction"]
             lines.extend(
                 [
-                    f"### `{_safe_md(finding['finding_id'])}` — `{_safe_md(finding['severity'])}` (`{_safe_md(finding['affected_component'])}`)",
+                    f"### {_safe_code_span(finding['finding_id'])} — {_safe_code_span(finding['severity'])} ({_safe_code_span(finding['affected_component'])})",
                     "",
-                    f"- **Linked Test Case:** `{_safe_md(finding['test_case_id'])}`",
-                    f"- **Source Revision:** `{_safe_md(finding['source_revision'])}`",
-                    f"- **Status:** `{_safe_md(finding['status'])}`",
+                    f"- **Linked Test Case:** {_safe_code_span(finding['test_case_id'])}",
+                    f"- **Source Revision:** {_safe_code_span(finding['source_revision'])}",
+                    f"- **Status:** {_safe_code_span(finding['status'])}",
                     f"- **Severity Rationale:** {_safe_md(finding['severity_rationale'])}",
                     f"- **Expected Behavior:** {_safe_md(finding['expected_behavior'])}",
                     f"- **Observed Behavior:** {_safe_md(finding['observed_behavior'])}",
-                    f"- **Reproduction Reliability:** `{_safe_md(repro['reliability'])}`",
+                    f"- **Reproduction Reliability:** {_safe_code_span(repro['reliability'])}",
                     f"- **Reproduction Environment:** {_safe_md(repro['environment'])}",
                     f"- **Reproduction Inputs:** {_safe_md(repro['inputs'])}",
-                    f"- **Reproduction Commands:** `{_safe_md(' && '.join(repro['commands']))}`",
                     f"- **Impact:** {_safe_md(finding['impact'])}",
                     f"- **Recommended Remediation (Advisory):** {_safe_md(finding['recommended_remediation'])}",
                     "",
+                    "**Reproduction Commands:**",
+                    "",
+                    *_safe_code_fence_lines(repro["commands"], info="bash"),
+                    "",
+                    "**Supporting Evidence (Sanitized):**",
+                    "",
                 ]
             )
+            for ev in finding["supporting_evidence"]:
+                lines.append(f"- {_safe_md(ev)}")
+            lines.extend(["", "**Regression Requirements:**", ""])
+            for req in finding["regression_requirements"]:
+                lines.append(f"- {_safe_md(req)}")
+            lines.append("")
 
     lines.extend(
         [
@@ -1227,6 +1463,12 @@ def render_markdown(mission: dict[str, Any]) -> str:
     return "\n".join(lines) + "\n"
 
 
+def _safe_summary_str(value: Any) -> str | None:
+    if isinstance(value, str) and len(value) <= 128 and not _has_prohibited_unicode_controls(value):
+        return value
+    return None
+
+
 def build_summary_payload(mission: dict[str, Any], errors: list[ValidationErrorItem]) -> dict[str, Any]:
     """Build deterministic JSON report summarizing validation outcome."""
     valid = len(errors) == 0
@@ -1238,9 +1480,9 @@ def build_summary_payload(mission: dict[str, Any], errors: list[ValidationErrorI
         "valid": valid,
         "validation_scope": "STRUCTURAL_AND_CONSISTENCY_ONLY",
         "independent_acceptance": False,
-        "mission_id": mission.get("mission_id"),
-        "mission_mode": mission.get("mission_mode"),
-        "evidence_trust_level": mission.get("evidence_trust_level"),
+        "mission_id": _safe_summary_str(mission.get("mission_id")),
+        "mission_mode": _safe_summary_str(mission.get("mission_mode")),
+        "evidence_trust_level": _safe_summary_str(mission.get("evidence_trust_level")),
         "result_counts": counts if valid else None,
         "findings_count": len(mission["findings"]) if valid else None,
         "disposition": mission["handoff"]["disposition"] if valid else None,
@@ -1272,11 +1514,8 @@ def main(argv: list[str] | None = None) -> int:
             path = Path(args.input_path)
             if not path.is_file():
                 raise MissionLoadError(f"File not found: {args.input_path}")
-            if path.stat().st_size > MAX_INPUT_BYTES:
-                raise MissionLoadError(
-                    f"Input exceeds maximum allowed size of {MAX_INPUT_BYTES} bytes."
-                )
-            raw = path.read_bytes()
+            with path.open("rb") as file_handle:
+                raw = file_handle.read(MAX_INPUT_BYTES + 1)
         mission = load_mission_json(raw)
     except (OSError, MissionLoadError) as exc:
         err_payload = {
@@ -1286,20 +1525,20 @@ def main(argv: list[str] | None = None) -> int:
             "error_count": 1,
             "errors": [{"path": "$", "code": "LOAD_ERROR", "message": str(exc)}],
         }
-        sys.stdout.write(json.dumps(err_payload, indent=2) + "\n")
+        sys.stdout.write(json.dumps(err_payload, indent=2, allow_nan=False) + "\n")
         return 2
 
     errors = validate_mission(mission)
     if errors:
         payload = build_summary_payload(mission, errors)
-        sys.stdout.write(json.dumps(payload, indent=2) + "\n")
+        sys.stdout.write(json.dumps(payload, indent=2, allow_nan=False) + "\n")
         return 1
 
     if args.format == "markdown":
         sys.stdout.write(render_markdown(mission))
     else:
         payload = build_summary_payload(mission, errors)
-        sys.stdout.write(json.dumps(payload, indent=2) + "\n")
+        sys.stdout.write(json.dumps(payload, indent=2, allow_nan=False) + "\n")
     return 0
 
 

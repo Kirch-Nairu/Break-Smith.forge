@@ -1,4 +1,6 @@
-# Failure dossier — draft template
+# Failure dossier — historical foundation draft
+
+> **Superseded Foundation Draft:** Kept for design-foundation continuity (`91d0166`). For the shipped Release Candidate `1.0.0-rc.1` standalone templates, use [break-smith/templates/adversarial-test-plan.md](../break-smith/templates/adversarial-test-plan.md), [break-smith/templates/defect-evidence.md](../break-smith/templates/defect-evidence.md), and [break-smith/templates/regression-handoff.md](../break-smith/templates/regression-handoff.md).
 
 This template records a proposed investigation. It does not grant permission or establish execution.
 

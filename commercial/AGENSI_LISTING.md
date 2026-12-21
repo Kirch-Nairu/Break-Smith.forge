@@ -71,7 +71,7 @@ Part of the **Kirion Engineering Arsenal**—strictly separated from **Skill Smi
 ## 8. Technical Requirements
 
 - **Skill Usage (Guidance Mode):** Any AI coding agent or editor capable of loading standard `SKILL.md` Agent Skills. Zero runtime dependencies.
-- **Mission Validator CLI (`scripts/validate_break_mission.py`):** Python 3.11 or newer using the Python standard library only. Zero `pip` packages, zero network access, cross-platform (Windows, macOS, Linux).
+- **Mission Validator CLI (`scripts/validate_break_mission.py`):** Designed for cross-platform Python 3.11+ standard-library execution (Windows, macOS, Linux; verified on Python 3.13.5 / Windows 11). Zero `pip` packages, zero network access.
 
 ## 9. Compatibility Information
 
@@ -90,7 +90,7 @@ Part of the **Kirion Engineering Arsenal**—strictly separated from **Skill Smi
 
 - **Guidance vs. OS Enforcement:** A portable text skill and JSON validator cannot physically sandbox host processes, enforce OS/network firewalls, or independently prove that a caller-reported command actually ran. Operators and host environments remain responsible for isolation and authorization.
 - **Structural Validation != Independent Acceptance:** A `0` exit from `validate_break_mission.py` verifies contract schema, safety gates, and internal consistency only; execution receipts remain `CALLER_REPORTED` until independently verified.
-- **Benchmark Scope:** Included evaluation evidence comes from deterministic synthetic qualification (`N=10` seeded defects + `10` negative controls + `11` malformed artifacts) and a held-out synthetic protocol harness (`N=8`), not a live multi-model blinded human trial.
+- **Benchmark Scope:** Development repository evaluation evidence (maintained outside the 12-file standalone buyer ZIP distribution) comes from deterministic synthetic qualification (`13/13` canonical failure families with paired seeded defects and clean negative controls, `PLANNING_ONLY` + `BLOCKED` safety fallbacks, and `19` malformed adversarial artifacts) plus a separate held-out synthetic protocol harness (`N=8`), not a live multi-model blinded human trial.
 - **Licensing Status:** Commercial license terms remain pending final owner selection prior to publication (see `break-smith/LICENSE.txt`).
 
 ## 12. FAQ

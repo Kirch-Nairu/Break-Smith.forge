@@ -1,6 +1,6 @@
 # Architecture
 
-Status: proposed design; not a shipped runtime or enforcement system.
+> **Historical Design Foundation Note:** This document preserves the original pre-implementation design foundation (`91d0166`). For the shipped Release Candidate `1.0.0-rc.1` standalone distribution layout and strict v1.0 JSON schema contract, see [break-smith/README.md](../break-smith/README.md) and [break-smith/references/execution-contract.md](../break-smith/references/execution-contract.md).
 
 ## Problem and scope
 

@@ -1,6 +1,6 @@
 # Safety and responsible use
 
-Break Smith is intended for defensive, authorized engineering and safe negative testing. Current repository status is documentation-only.
+Break Smith is intended for defensive, authorized engineering and safe negative testing. Current repository status is Release Candidate `1.0.0-rc.1` (standalone Agent Skill plus zero-dependency Python 3.11+ structural validator; independent acceptance and commercial license selection remain pending owner approval).
 
 ## Allowed design boundary
 

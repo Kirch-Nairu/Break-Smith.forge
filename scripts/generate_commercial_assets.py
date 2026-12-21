@@ -449,7 +449,7 @@ def generate_failure_discovery() -> Path:
         draw,
         w,
         h,
-        "QUALIFICATION CORPUS: 10/10 SEEDED DEFECTS DETECTED  |  0/10 FALSE POSITIVES ON CLEAN NEGATIVE CONTROLS",
+        "QUALIFICATION CORPUS: 13/13 CANONICAL FAMILIES DETECTED  |  0/13 FALSE POSITIVES ON CLEAN NEGATIVE CONTROLS",
         "KIRION BREAK SMITH",
     )
     out = ASSETS_DIR / "break-smith-failure-discovery-1920x1080.png"
@@ -562,7 +562,7 @@ def generate_evidence_reproduction() -> Path:
         draw,
         w,
         h,
-        "11/11 ADVERSARIAL MALFORMED ARTIFACTS REJECTED  |  37/37 DETERMINISTIC VALIDATOR REGRESSION TESTS PASSING",
+        "19/19 ADVERSARIAL MALFORMED ARTIFACTS REJECTED  |  PYTHON 3.11+ STDLIB VALIDATOR HARDENED",
         "KIRION BREAK SMITH",
     )
     out = ASSETS_DIR / "break-smith-evidence-reproduction-1920x1080.png"

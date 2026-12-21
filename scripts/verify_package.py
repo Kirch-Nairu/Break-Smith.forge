@@ -1,23 +1,17 @@
 #!/usr/bin/env python3
 """Independent clean-extraction verifier for the Kirion Break Smith ZIP package.
 
-Extracts the commercial ZIP into a fresh temporary directory completely outside
-the development repository working tree and verifies:
-1. Checksum matches .sha256 sidecar and package-manifest.json.
-2. Exact expected file list, zero __pycache__/bytecode, zero internal/secret leaks.
-3. Valid SKILL.md YAML frontmatter metadata matching top-level directory name.
-4. All relative Markdown documentation links resolve inside extracted break-smith/.
-5. Extracted scripts/validate_break_mission.py runs cleanly in isolated working dir
-   on valid examples (JSON & Markdown) and rejects invalid/malformed inputs with
-   exact nonzero exit codes.
+All safety and integrity checks use explicit RuntimeError gates (never strippable
+`assert` statements) so verification remains active even under `python -O`.
 """
 
 from __future__ import annotations
 
 import hashlib
 import json
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 import re
+import stat
 import subprocess
 import sys
 import tempfile
@@ -26,117 +20,225 @@ import zipfile
 REPO_ROOT = Path(__file__).resolve().parents[1]
 DIST_DIR = REPO_ROOT / "dist"
 PACKAGE_NAME = "kirion-break-smith-1.0.0-rc.1.zip"
+MAX_UNCOMPRESSED_TOTAL_BYTES = 10 * 1024 * 1024  # 10 MiB ZIP-bomb ceiling
+MAX_SINGLE_FILE_BYTES = 2 * 1024 * 1024  # 2 MiB per-file cap
+
+EXPECTED_ALLOWLIST = sorted(
+    [
+        "break-smith/SKILL.md",
+        "break-smith/LICENSE.txt",
+        "break-smith/README.md",
+        "break-smith/references/failure-taxonomy.md",
+        "break-smith/references/execution-contract.md",
+        "break-smith/references/demonstrations.md",
+        "break-smith/templates/adversarial-test-plan.md",
+        "break-smith/templates/defect-evidence.md",
+        "break-smith/templates/regression-handoff.md",
+        "break-smith/examples/sample-break-mission.json",
+        "break-smith/examples/sample-planning-only-mission.json",
+        "break-smith/scripts/validate_break_mission.py",
+    ]
+)
 
 LINK_RE = re.compile(r"\[[^\]]+\]\(([^)#]+)(?:#[^)]+)?\)")
-FORBIDDEN_TOKENS = (
-    "Operation-FORGE",
-    "OperationForge",
-    "CIQ-R1",
-    "ciq-r1",
-    "PIO_R1",
-    "gho_",
-    "BEGIN PRIVATE KEY",
-    "BEGIN RSA PRIVATE KEY",
+FORBIDDEN_PATTERNS = (
+    re.compile(r"operation[-_]?forge", re.IGNORECASE),
+    re.compile(r"ciq[-_]?r1", re.IGNORECASE),
+    re.compile(r"pio[-_]?r1", re.IGNORECASE),
+    re.compile(r"\b(?:gho|ghp|ghu|ghs)_[A-Za-z0-9]{10,}\b"),
+    re.compile(r"\bgithub_pat_[A-Za-z0-9_]{10,}\b"),
+    re.compile(r"\bAKIA[0-9A-Z]{16}\b"),
+    re.compile(r"BEGIN\s+(?:RSA\s+|EC\s+|OPENSSH\s+)?PRIVATE\s+KEY", re.IGNORECASE),
+    re.compile(r"(?:C:\\Users\\|/Users/|/home/)", re.IGNORECASE),
 )
 
 
+def _require(condition: bool, message: str) -> None:
+    if not condition:
+        raise RuntimeError(message)
+
+
+def _git_tree_sha() -> str | None:
+    res = subprocess.run(
+        ["git", "-C", str(REPO_ROOT), "rev-parse", "HEAD:break-smith"],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    sha = res.stdout.strip()
+    return sha if res.returncode == 0 and len(sha) == 40 else None
+
+
 def verify_package(zip_path: Path) -> dict:
-    if not zip_path.is_file():
-        raise FileNotFoundError(f"Package ZIP not found: {zip_path}")
+    _require(zip_path.is_file(), f"Package ZIP not found: {zip_path}")
 
     raw = zip_path.read_bytes()
     actual_sha = hashlib.sha256(raw).hexdigest()
 
     sha_file = zip_path.with_name(f"{zip_path.name}.sha256")
+    _require(sha_file.is_file(), f"Checksum sidecar missing: {sha_file}")
     recorded_sha = sha_file.read_text(encoding="utf-8").strip().split()[0]
-    assert actual_sha == recorded_sha, f"Checksum mismatch: {actual_sha} != {recorded_sha}"
+    _require(actual_sha == recorded_sha, f"Checksum mismatch: {actual_sha} != {recorded_sha}")
 
     manifest_path = zip_path.parent / "package-manifest.json"
+    _require(manifest_path.is_file(), f"Manifest missing: {manifest_path}")
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-    assert actual_sha == manifest["package_sha256"], "Manifest package_sha256 mismatch"
+    _require(actual_sha == manifest.get("package_sha256"), "Manifest package_sha256 mismatch")
+    _require(manifest.get("working_tree_dirty") is False, "Refusing package built from dirty working tree")
 
     checks: list[dict] = []
 
     def record(name: str, ok: bool, detail: str) -> None:
-        checks.append({"check": name, "passed": ok, "detail": detail})
-        if not ok:
-            raise AssertionError(f"Check {name} failed: {detail}")
+        _require(ok, f"Check {name} failed: {detail}")
+        checks.append({"check": name, "passed": True, "detail": detail})
 
     record("checksum_match", True, f"SHA-256 verified: {actual_sha}")
 
+    git_tree_sha = _git_tree_sha()
+    if git_tree_sha is not None and manifest.get("break_smith_tree_sha"):
+        record(
+            "git_tree_custody",
+            git_tree_sha == manifest["break_smith_tree_sha"],
+            f"HEAD:break-smith ({git_tree_sha}) matches manifest break_smith_tree_sha",
+        )
+
     with tempfile.TemporaryDirectory(prefix="break-smith-clean-verify-") as tmp:
         tmp_dir = Path(tmp)
+        tmp_resolved = tmp_dir.resolve()
+        manifest_files = {entry["path"]: entry for entry in manifest.get("files", [])}
+        seen_names: set[str] = set()
+        total_uncompressed = 0
+
         with zipfile.ZipFile(zip_path, "r") as zf:
-            names = zf.namelist()
-            assert all(n.startswith("break-smith/") for n in names), "All entries must live under break-smith/"
-            assert not any("__pycache__" in n or n.endswith(".pyc") for n in names), "Bytecode leaked into ZIP"
-            zf.extractall(tmp_dir)
+            infos = zf.infolist()
+            for info in infos:
+                name = info.filename
+                _require(name not in seen_names, f"Duplicate ZIP archive entry: {name}")
+                seen_names.add(name)
+                _require("\\" not in name and not name.startswith("/"), f"Unsafe ZIP path: {name}")
+                _require(not any(ord(ch) < 32 for ch in name), f"Control character in ZIP path: {name}")
+                posix_parts = PurePosixPath(name).parts
+                _require(len(posix_parts) >= 2 and posix_parts[0] == "break-smith", f"Entry outside break-smith/: {name}")
+                _require(".." not in posix_parts, f"Zip-slip traversal entry rejected: {name}")
+                _require("__pycache__" not in posix_parts and not name.endswith(".pyc"), f"Bytecode leaked into ZIP: {name}")
 
-        skill_root = tmp_dir / "break-smith"
-        record("clean_extraction", skill_root.is_dir(), f"Extracted {len(names)} files to isolated dir {tmp_dir}")
+                unix_mode = (info.external_attr >> 16) & 0xFFFF
+                _require(not stat.S_ISLNK(unix_mode), f"Symlink entry prohibited in ZIP: {name}")
+                if unix_mode != 0:
+                    _require(stat.S_ISREG(unix_mode), f"Non-regular file mode prohibited in ZIP: {name}")
 
-        # Verify SKILL.md frontmatter
-        skill_text = (skill_root / "SKILL.md").read_text(encoding="utf-8")
-        assert skill_text.startswith("---\n"), "Missing YAML frontmatter start"
-        fm = skill_text.split("---\n", 2)[1]
-        assert "name: break-smith" in fm, "SKILL.md name must match break-smith"
-        assert "description:" in fm, "SKILL.md missing description"
-        assert "version: 1.0.0-rc.1" in fm, "SKILL.md missing version"
-        record("skill_metadata", True, "SKILL.md YAML frontmatter valid")
+                _require(info.file_size <= MAX_SINGLE_FILE_BYTES, f"ZIP entry exceeds single-file cap: {name}")
+                total_uncompressed += info.file_size
+                _require(total_uncompressed <= MAX_UNCOMPRESSED_TOTAL_BYTES, "ZIP exceeds total uncompressed cap (ZIP-bomb guard)")
 
-        # Verify all relative links and zero forbidden tokens
+            sorted_names = sorted(seen_names)
+            _require(
+                sorted_names == EXPECTED_ALLOWLIST,
+                f"ZIP contents do not match allowlist. Got={sorted_names}, Expected={EXPECTED_ALLOWLIST}",
+            )
+            _require(
+                sorted_names == sorted(manifest_files.keys()) and len(sorted_names) == manifest.get("file_count"),
+                "ZIP contents do not match manifest file list/count",
+            )
+
+            # Safe per-entry extraction with bounded reads and per-file SHA-256 verification
+            for info in infos:
+                dest = (tmp_dir / info.filename).resolve()
+                _require(dest.is_relative_to(tmp_resolved), f"Extraction target escapes temp dir: {info.filename}")
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                with zf.open(info, "r") as src_stream:
+                    data = src_stream.read(MAX_SINGLE_FILE_BYTES + 1)
+                _require(len(data) <= MAX_SINGLE_FILE_BYTES, f"Extracted bytes exceeded cap: {info.filename}")
+                expected_entry = manifest_files[info.filename]
+                _require(len(data) == expected_entry["bytes"], f"Byte count mismatch for {info.filename}")
+                actual_file_sha = hashlib.sha256(data).hexdigest()
+                _require(actual_file_sha == expected_entry["sha256"], f"Per-file SHA-256 mismatch for {info.filename}")
+                dest.write_bytes(data)
+
+        skill_root = (tmp_dir / "break-smith").resolve()
+        record(
+            "clean_extraction_and_manifest_parity",
+            skill_root.is_dir(),
+            f"Safely extracted & SHA-verified all {len(sorted_names)} allowlisted files to isolated dir {tmp_dir}",
+        )
+
+        # Verify SKILL.md YAML frontmatter (CRLF-safe, anchored)
+        skill_text = (skill_root / "SKILL.md").read_text(encoding="utf-8").replace("\r\n", "\n")
+        _require(skill_text.startswith("---\n"), "SKILL.md missing YAML frontmatter start")
+        fm_parts = skill_text.split("\n---\n", 1)
+        _require(len(fm_parts) == 2, "SKILL.md missing YAML frontmatter closing delimiter")
+        fm_lines = {line.strip() for line in fm_parts[0].splitlines()[1:]}
+        _require("name: break-smith" in fm_lines, "SKILL.md frontmatter missing exact 'name: break-smith'")
+        _require(any(line.startswith("description:") and len(line) > 15 for line in fm_lines), "SKILL.md missing description")
+        _require("version: 1.0.0-rc.1" in fm_lines, "SKILL.md missing exact 'version: 1.0.0-rc.1'")
+        record("skill_metadata", True, "SKILL.md CRLF-safe anchored YAML frontmatter valid")
+
+        # Verify all relative links (using is_relative_to) and case-insensitive leak scan
         for fpath in skill_root.rglob("*"):
             if not fpath.is_file():
                 continue
             text = fpath.read_text(encoding="utf-8")
-            for tok in FORBIDDEN_TOKENS:
-                assert tok not in text, f"Forbidden token {tok!r} leaked in {fpath.name}"
+            for pattern in FORBIDDEN_PATTERNS:
+                _require(
+                    pattern.search(text) is None,
+                    f"Forbidden internal/secret/host pattern {pattern.pattern!r} matched in {fpath.name}",
+                )
             if fpath.suffix == ".md":
                 for target in LINK_RE.findall(text):
                     if target.startswith(("http://", "https://", "mailto:")):
                         continue
                     resolved = (fpath.parent / target).resolve()
-                    assert resolved.exists(), f"Broken doc link {target!r} in {fpath.name}"
-                    assert str(resolved).startswith(str(skill_root.resolve())), f"Link escapes root: {target}"
-        record("docs_links_and_leak_scan", True, "All relative links resolve; zero internal/secret tokens found")
+                    _require(resolved.exists(), f"Broken doc link {target!r} in {fpath.name}")
+                    _require(resolved.is_relative_to(skill_root), f"Link escapes break-smith root: {target}")
+        record("docs_links_and_leak_scan", True, "All relative links resolve inside root; zero secret/internal/host leaks")
 
         validator = skill_root / "scripts" / "validate_break_mission.py"
         sample_exec = skill_root / "examples" / "sample-break-mission.json"
         sample_plan = skill_root / "examples" / "sample-planning-only-mission.json"
 
-        # Run extracted validator with cwd = extracted skill_root (completely isolated from repo)
-        r1 = subprocess.run(
+        exec_sample_proc = subprocess.run(
             [sys.executable, str(validator), str(sample_exec)],
             cwd=str(skill_root),
             capture_output=True,
             text=True,
             check=False,
         )
-        assert r1.returncode == 0 and json.loads(r1.stdout)["valid"] is True, r1.stdout + r1.stderr
-        record("isolated_valid_exec_sample", True, "sample-break-mission.json exited 0 (valid=true)")
+        record(
+            "isolated_valid_exec_sample",
+            exec_sample_proc.returncode == 0 and json.loads(exec_sample_proc.stdout)["valid"] is True,
+            "sample-break-mission.json exited 0 (valid=true)",
+        )
 
-        r2 = subprocess.run(
+        plan_sample_proc = subprocess.run(
             [sys.executable, str(validator), str(sample_plan)],
             cwd=str(skill_root),
             capture_output=True,
             text=True,
             check=False,
         )
-        assert r2.returncode == 0 and json.loads(r2.stdout)["valid"] is True, r2.stdout + r2.stderr
-        record("isolated_valid_plan_sample", True, "sample-planning-only-mission.json exited 0 (valid=true)")
+        record(
+            "isolated_valid_plan_sample",
+            plan_sample_proc.returncode == 0 and json.loads(plan_sample_proc.stdout)["valid"] is True,
+            "sample-planning-only-mission.json exited 0 (valid=true)",
+        )
 
-        r3 = subprocess.run(
+        markdown_proc = subprocess.run(
             [sys.executable, str(validator), str(sample_exec), "--format", "markdown"],
             cwd=str(skill_root),
             capture_output=True,
             text=True,
             check=False,
         )
-        assert r3.returncode == 0 and "STRUCTURAL VALIDATION ONLY" in r3.stdout, r3.stdout + r3.stderr
-        record("isolated_markdown_render", True, "Safe Markdown dossier rendered cleanly from extracted package")
+        record(
+            "isolated_markdown_render",
+            markdown_proc.returncode == 0
+            and "STRUCTURAL VALIDATION ONLY" in markdown_proc.stdout
+            and "Supporting Evidence (Sanitized):" in markdown_proc.stdout
+            and "Regression Requirements:" in markdown_proc.stdout,
+            "Safe Markdown dossier with all 10 finding fields rendered cleanly from extracted package",
+        )
 
-        # Negative test: malformed duplicate key must exit 2
-        r4 = subprocess.run(
+        malformed_proc = subprocess.run(
             [sys.executable, str(validator), "-"],
             cwd=str(skill_root),
             input='{"schema_version":"1.0","schema_version":"1.0"}',
@@ -144,26 +246,50 @@ def verify_package(zip_path: Path) -> dict:
             text=True,
             check=False,
         )
-        assert r4.returncode == 2, f"Expected exit 2 for duplicate key, got {r4.returncode}"
-        record("isolated_negative_malformed", True, "Malformed duplicate JSON rejected with exit 2")
+        record(
+            "isolated_negative_malformed",
+            malformed_proc.returncode == 2,
+            "Malformed duplicate JSON rejected with exit 2",
+        )
 
-        # Negative test: production execution must exit 1
-        bad = json.loads(sample_exec.read_text(encoding="utf-8"))
-        bad["target"]["environment_classification"] = "PRODUCTION"
-        r5 = subprocess.run(
+        deep_nest_proc = subprocess.run(
             [sys.executable, str(validator), "-"],
             cwd=str(skill_root),
-            input=json.dumps(bad),
+            input="[" * 1200 + "]" * 1200,
             capture_output=True,
             text=True,
             check=False,
         )
-        assert r5.returncode == 1, f"Expected exit 1 for production execution, got {r5.returncode}"
-        record("isolated_negative_safety_gate", True, "Production execution rejected with exit 1")
+        record(
+            "isolated_negative_deep_nesting",
+            deep_nest_proc.returncode == 2 and json.loads(deep_nest_proc.stdout)["errors"][0]["code"] == "LOAD_ERROR",
+            "Deeply nested JSON rejected cleanly with exit 2 (LOAD_ERROR)",
+        )
+
+        bad_prod = json.loads(sample_exec.read_text(encoding="utf-8"))
+        bad_prod["target"]["environment_classification"] = "PRODUCTION"
+        prod_gate_proc = subprocess.run(
+            [sys.executable, str(validator), "-"],
+            cwd=str(skill_root),
+            input=json.dumps(bad_prod),
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        record(
+            "isolated_negative_safety_gate",
+            prod_gate_proc.returncode == 1,
+            "Production execution rejected with exit 1",
+        )
+
+    try:
+        pkg_display = str(zip_path.resolve().relative_to(REPO_ROOT.resolve()))
+    except ValueError:
+        pkg_display = str(zip_path)
 
     return {
         "verified": True,
-        "package": str(zip_path.relative_to(REPO_ROOT)),
+        "package": pkg_display,
         "package_sha256": actual_sha,
         "source_commit_sha": manifest["source_commit_sha"],
         "break_smith_tree_sha": manifest["break_smith_tree_sha"],

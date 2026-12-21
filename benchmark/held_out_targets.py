@@ -9,7 +9,6 @@ from __future__ import annotations
 from dataclasses import dataclass
 from decimal import Decimal
 import threading
-import time
 from typing import Callable
 
 
@@ -61,12 +60,18 @@ class SeatAllocationEngine:
         self.available_seats = set(seats)
         self.bookings: list[tuple[str, str]] = []
 
-    def book(self, seat: str, passenger: str) -> bool:
+    def book(
+        self,
+        seat: str,
+        passenger: str,
+        on_check: Callable[[], None] | None = None,
+    ) -> bool:
         if not seat or not passenger:
             raise ValueError("seat and passenger required")
         if seat in self.available_seats:
-            # Seeded defect: unsynchronized TOCTOU window permits double booking
-            time.sleep(0.015)
+            # Seeded defect: unsynchronized TOCTOU window permits deterministic double booking
+            if on_check is not None:
+                on_check()
             self.available_seats.discard(seat)
             self.bookings.append((seat, passenger))
             return True

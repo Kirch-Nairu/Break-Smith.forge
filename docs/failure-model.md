@@ -1,5 +1,7 @@
 # Failure doctrine and evidence model
 
+> **Historical Design Foundation Note:** This document preserves the initial pre-implementation doctrine (`91d0166`). The shipped v1.0 standalone product expands the taxonomy to 13 canonical failure families and standardizes explicit `PASS | FAIL | NOT_RUN | BLOCKED | INCONCLUSIVE` semantics in [break-smith/references/failure-taxonomy.md](../break-smith/references/failure-taxonomy.md) and [break-smith/references/execution-contract.md](../break-smith/references/execution-contract.md).
+
 ## The three questions
 
 1. **What could fail?** Identify the source-backed invariant and the assumption whose violation would matter.

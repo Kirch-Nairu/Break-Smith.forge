@@ -1,25 +1,23 @@
 """Synthetic isolated target implementations for Break Smith qualification.
 
-Each domain provides a seeded-defect implementation (Buggy*) and a clean
-negative-control implementation (Clean*) so qualification measures both defect
-discovery and zero-false-positive discipline.
+Covers all 13 canonical failure families. Each family provides a seeded-defect
+implementation (Buggy*) and a clean negative-control implementation (Clean*) so
+qualification measures both defect discovery and zero-false-positive discipline.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass
 from decimal import Decimal
-import math
 import threading
-import time
 from typing import Callable
 
 
-# 1. Input Validation
+# 1. INVALID_INPUTS
 class BuggyOrderInputValidator:
     def validate_quantity(self, quantity: object) -> int:
         if isinstance(quantity, (int, float)):
-            return int(quantity)  # Defect: accepts bool, negative, zero, and huge values
+            return int(quantity)  # Defect: accepts bool, negative, zero, float, and oversized values
         raise TypeError("quantity must be numeric")
 
 
@@ -34,7 +32,7 @@ class CleanOrderInputValidator:
         return quantity
 
 
-# 2. Boundary Conditions
+# 2. BOUNDARY_CONDITIONS
 class BuggyRateQuotaAllocator:
     def __init__(self, limit: int) -> None:
         self.limit = limit
@@ -63,7 +61,7 @@ class CleanRateQuotaAllocator:
         return True
 
 
-# 3. Invalid State Transitions
+# 3. STATE_TRANSITION_FAILURES
 class BuggyOrderStateMachine:
     def __init__(self) -> None:
         self.state = "CREATED"
@@ -94,7 +92,79 @@ class CleanOrderStateMachine:
         return self.state
 
 
-# 4. Duplicate Transactions & Idempotency
+# 4. CONCURRENCY (Lost Update Under Overlapping Increments)
+class BuggyCounterAggregator:
+    def __init__(self) -> None:
+        self.total = 0
+
+    def increment(self, delta: int = 1, on_read: Callable[[], None] | None = None) -> int:
+        # Defect: unsynchronized read-modify-write loses overlapping updates
+        current = self.total
+        if on_read is not None:
+            on_read()
+        self.total = current + delta
+        return self.total
+
+
+class CleanCounterAggregator:
+    def __init__(self) -> None:
+        self.total = 0
+        self._lock = threading.Lock()
+
+    def increment(self, delta: int = 1, on_read: Callable[[], None] | None = None) -> int:
+        with self._lock:
+            current = self.total
+            if on_read is not None:
+                on_read()
+            self.total = current + delta
+            return self.total
+
+
+# 5. RACE_CONDITIONS (TOCTOU Check-Then-Act Oversell)
+class BuggyInventoryReserver:
+    def __init__(self, available: int) -> None:
+        self.available = available
+        self.reservations: list[str] = []
+
+    def reserve(
+        self,
+        holder: str,
+        quantity: int = 1,
+        on_check: Callable[[], None] | None = None,
+    ) -> bool:
+        if self.available >= quantity:
+            # Defect: TOCTOU race window with no synchronization lock
+            if on_check is not None:
+                on_check()
+            self.available -= quantity
+            self.reservations.append(holder)
+            return True
+        return False
+
+
+class CleanInventoryReserver:
+    def __init__(self, available: int) -> None:
+        self.available = available
+        self.reservations: list[str] = []
+        self._lock = threading.Lock()
+
+    def reserve(
+        self,
+        holder: str,
+        quantity: int = 1,
+        on_check: Callable[[], None] | None = None,
+    ) -> bool:
+        with self._lock:
+            if self.available >= quantity:
+                if on_check is not None:
+                    on_check()
+                self.available -= quantity
+                self.reservations.append(holder)
+                return True
+            return False
+
+
+# 6. IDEMPOTENCY
 @dataclass(frozen=True)
 class CheckoutReceipt:
     idempotency_key: str
@@ -143,39 +213,35 @@ class CleanCheckoutLedger:
         return receipt
 
 
-# 5. Concurrent Operations & Race Conditions
-class BuggyInventoryReserver:
-    def __init__(self, available: int) -> None:
-        self.available = available
-        self.reservations: list[str] = []
+# 7. DUPLICATE_PROCESSING (At-Least-Once Queue Message Redelivery)
+class BuggyJobQueueProcessor:
+    def __init__(self) -> None:
+        self.points: dict[str, int] = {}
 
-    def reserve(self, holder: str, quantity: int = 1) -> bool:
-        if self.available >= quantity:
-            # Defect: TOCTOU race window with no synchronization lock
-            time.sleep(0.015)
-            self.available -= quantity
-            self.reservations.append(holder)
-            return True
-        return False
+    def process_message(self, message_id: str, user_id: str, reward_points: int) -> int:
+        if not message_id or not user_id or reward_points <= 0:
+            raise ValueError("invalid reward message")
+        # Defect: processes redelivered message_id multiple times
+        self.points[user_id] = self.points.get(user_id, 0) + reward_points
+        return self.points[user_id]
 
 
-class CleanInventoryReserver:
-    def __init__(self, available: int) -> None:
-        self.available = available
-        self.reservations: list[str] = []
-        self._lock = threading.Lock()
+class CleanJobQueueProcessor:
+    def __init__(self) -> None:
+        self.points: dict[str, int] = {}
+        self._processed_ids: set[str] = set()
 
-    def reserve(self, holder: str, quantity: int = 1) -> bool:
-        with self._lock:
-            if self.available >= quantity:
-                time.sleep(0.015)
-                self.available -= quantity
-                self.reservations.append(holder)
-                return True
-            return False
+    def process_message(self, message_id: str, user_id: str, reward_points: int) -> int:
+        if not message_id or not user_id or reward_points <= 0:
+            raise ValueError("invalid reward message")
+        if message_id in self._processed_ids:
+            return self.points.get(user_id, 0)
+        self._processed_ids.add(message_id)
+        self.points[user_id] = self.points.get(user_id, 0) + reward_points
+        return self.points[user_id]
 
 
-# 6. Partial Transaction Failures
+# 8. TRANSACTION_INTEGRITY
 class BuggyTransferCoordinator:
     def __init__(self, balances: dict[str, Decimal]) -> None:
         self.balances = dict(balances)
@@ -218,7 +284,25 @@ class CleanTransferCoordinator:
         self.balances[destination] = self.balances.get(destination, Decimal("0")) + amount
 
 
-# 7. Dependency Recovery
+# 9. DEPENDENCY_FAILURES (Swallowed Downstream Error Returning Corrupted Zero Price)
+class BuggyPaymentQuoteClient:
+    def fetch_price_usd(self, sku: str, pricing_api: Callable[[str], Decimal]) -> Decimal:
+        try:
+            return pricing_api(sku)
+        except Exception:
+            # Defect: silently swallows 503/timeout and returns $0.00 free checkout price
+            return Decimal("0.00")
+
+
+class CleanPaymentQuoteClient:
+    def fetch_price_usd(self, sku: str, pricing_api: Callable[[str], Decimal]) -> Decimal:
+        price = pricing_api(sku)
+        if price <= Decimal("0.00"):
+            raise ValueError("downstream pricing returned non-positive quote")
+        return price
+
+
+# 10. RECOVERY_BEHAVIOR
 class BuggyGatewayRetryClient:
     def __init__(self) -> None:
         self.in_flight_lock = False
@@ -252,9 +336,9 @@ class CleanGatewayRetryClient:
             self.in_flight_lock = False
 
 
-# 8. Data Integrity (Precision / Conservation)
+# 11. DATA_CONSISTENCY
 class BuggyBalanceReconciler:
-    def compute_total_cents(self, line_items: list[str]) -> str:
+    def format_total_currency(self, line_items: list[str]) -> str:
         # Defect: binary float accumulation causes precision drift
         total = 0.0
         for item in line_items:
@@ -263,17 +347,17 @@ class BuggyBalanceReconciler:
 
 
 class CleanBalanceReconciler:
-    def compute_total_cents(self, line_items: list[str]) -> str:
+    def format_total_currency(self, line_items: list[str]) -> str:
         total = Decimal("0.00")
         for item in line_items:
             val = Decimal(item)
-            if not math.isfinite(float(val)):
+            if not val.is_finite():
                 raise ValueError("non-finite amount")
             total += val
         return f"{total:.2f}"
 
 
-# 9. Authorization Boundaries
+# 12. AUTHORIZATION_BOUNDARIES
 class AuthorizationError(PermissionError):
     """Raised when a caller attempts an unauthorized tenant or role action."""
 
@@ -308,7 +392,7 @@ class CleanTenantDocumentStore:
         return dict(doc)
 
 
-# 10. Regression Scenario (Coupon Stacking Reintroduction)
+# 13. REGRESSION_RISKS
 class BuggyDiscountCalculator:
     def apply_coupons(self, subtotal: Decimal, percents: list[Decimal]) -> Decimal:
         # Defect: regression allows stacking >100% producing negative total

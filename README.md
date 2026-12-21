@@ -65,7 +65,7 @@ Development tests, synthetic qualification fixtures, held-out benchmark fixtures
 # 1. Unit & distribution-integrity regression tests
 python -m unittest discover -s tests -v
 
-# 2. Synthetic qualification corpus (10 seeded defects, 10 negative controls, missing runtime, 11 malformed artifacts)
+# 2. Synthetic qualification corpus (13/13 failure families, 13 negative controls, PLANNING_ONLY + BLOCKED, 19 malformed artifacts)
 python qualification/run_qualification.py
 
 # 3. Held-out comparative benchmark (N=8 held-out targets: baseline vs. Break Smith protocol)

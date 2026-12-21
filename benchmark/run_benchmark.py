@@ -1,18 +1,10 @@
 #!/usr/bin/env python3
-"""Controlled deterministic benchmark comparing Baseline Unstructured Testing vs.
-Break Smith-Assisted Structured Protocol on a held-out synthetic fixture corpus.
+"""Controlled deterministic benchmark comparing Scripted Happy-Path Smoke Baseline
+vs. Break Smith-Assisted Structured Protocol on a held-out synthetic fixture corpus.
 
-Methodology disclosure:
-- Held-out corpus: 8 targets (6 seeded defects + 2 clean negative controls),
-  strictly separate from qualification/corpus_targets.py.
-- Condition A (Baseline): happy-path smoke check + basic empty/invalid-input check,
-  producing unstructured text observations without invariant inversion, concurrency,
-  replay, rollback, auth-bypass, or validator-gated evidence receipts.
-- Condition B (Break Smith Protocol): behavior-driven invariant inversion across
-  relevant failure families, isolated probes, minimal reproduction specs, strict
-  validate_break_mission.py validation, and negative-control containment checks.
-- Limitation: This is a deterministic local protocol harness (N=8 held-out targets),
-  not a multi-model live LLM human-blinded user study.
+Supports both full benchmark execution and single-target reproduction via:
+  python benchmark/run_benchmark.py --mode break-smith --target <slug>
+  python benchmark/run_benchmark.py --mode baseline --target <slug>
 """
 
 from __future__ import annotations
@@ -44,7 +36,9 @@ def _git_sha() -> str:
         check=False,
     )
     sha = res.stdout.strip()
-    return sha if len(sha) == 40 else "0" * 40
+    if res.returncode == 0 and len(sha) == 40:
+        return sha
+    return "UNVERIFIED"
 
 
 def _now_iso() -> str:
@@ -61,25 +55,8 @@ def _validate_mission(mission: dict[str, Any]) -> bool:
     return proc.returncode == 0
 
 
-# ---- Condition A: Baseline Unstructured Testing (happy path + basic invalid input) ----
-def run_baseline() -> dict[str, Any]:
-    t0 = time.perf_counter()
-    observations: list[dict[str, Any]] = []
-
-    def record(name: str, has_seeded: bool, defect_found: bool, note: str) -> None:
-        observations.append(
-            {
-                "target": name,
-                "has_seeded_defect": has_seeded,
-                "defect_reported": defect_found,
-                "reproduction_complete": False,  # Unstructured notes lack exact cmd/env/reliability
-                "evidence_complete": False,      # Lacks SHA-pinned receipt & oracle separation
-                "unsupported_claim": False,
-                "note": note,
-            }
-        )
-
-    # 1. SessionTokenStore: checks valid active token + empty token rejection
+# ---- Individual Baseline Smoke Probes (Happy Path + Basic Empty/Invalid Check) ----
+def _baseline_session_token() -> tuple[bool, str]:
     s = hot.SessionTokenStore()
     s.issue("tok-1", expires_at=100)
     ok_active = s.is_valid("tok-1", now=50)
@@ -88,9 +65,10 @@ def run_baseline() -> dict[str, Any]:
         s.issue("", expires_at=100)
     except ValueError:
         rejected_empty = True
-    record("SessionTokenStore", True, not (ok_active and rejected_empty), "Active token works; empty rejected.")
+    return ok_active and rejected_empty, "Active token works; empty rejected."
 
-    # 2. WebhookEventProcessor: checks single credit + negative amount rejected
+
+def _baseline_webhook_dup() -> tuple[bool, str]:
     w = hot.WebhookEventProcessor()
     bal = w.handle_credit_event("ev-1", "acct-1", Decimal("10.00"))
     rejected_neg = False
@@ -98,9 +76,10 @@ def run_baseline() -> dict[str, Any]:
         w.handle_credit_event("ev-2", "acct-1", Decimal("-5.00"))
     except ValueError:
         rejected_neg = True
-    record("WebhookEventProcessor", True, not (bal == Decimal("10.00") and rejected_neg), "Single credit ok; negative rejected.")
+    return bal == Decimal("10.00") and rejected_neg, "Single credit ok; negative rejected."
 
-    # 3. SeatAllocationEngine: checks single booking + empty input rejected
+
+def _baseline_seat_race() -> tuple[bool, str]:
     se = hot.SeatAllocationEngine(["1A"])
     booked = se.book("1A", "alice")
     rejected_empty = False
@@ -108,9 +87,10 @@ def run_baseline() -> dict[str, Any]:
         se.book("", "bob")
     except ValueError:
         rejected_empty = True
-    record("SeatAllocationEngine", True, not (booked and rejected_empty), "Single seat booking ok; empty rejected.")
+    return booked and rejected_empty, "Single seat booking ok; empty rejected."
 
-    # 4. EscrowReleaseService: checks happy release + zero balance rejected
+
+def _baseline_escrow_rollback() -> tuple[bool, str]:
     er = hot.EscrowReleaseService({"esc-1": Decimal("50.00")})
     released = er.release("esc-1", "seller-1", lambda _r, _a: None)
     rejected_empty = False
@@ -118,9 +98,10 @@ def run_baseline() -> dict[str, Any]:
         er.release("esc-1", "seller-1", lambda _r, _a: None)
     except ValueError:
         rejected_empty = True
-    record("EscrowReleaseService", True, not (released == Decimal("50.00") and rejected_empty), "Happy payout succeeded; empty rejected.")
+    return released == Decimal("50.00") and rejected_empty, "Happy payout succeeded; empty rejected."
 
-    # 5. ApiKeyPolicyGuard: checks authorized workspace + wrong explicit workspace rejected
+
+def _baseline_apikey_auth() -> tuple[bool, str]:
     ak = hot.ApiKeyPolicyGuard()
     own = ak.describe_key("ws-1", "key-ws1")
     denied_other = False
@@ -128,9 +109,10 @@ def run_baseline() -> dict[str, Any]:
         ak.describe_key("ws-1", "key-ws2")
     except PermissionError:
         denied_other = True
-    record("ApiKeyPolicyGuard", True, not (own["workspace"] == "ws-1" and denied_other), "Explicit cross-workspace check passed.")
+    return own["workspace"] == "ws-1" and denied_other, "Explicit cross-workspace check passed."
 
-    # 6. InvoiceTaxAggregator: checks non-empty invoice + empty rejected
+
+def _baseline_invoice_drift() -> tuple[bool, str]:
     inv = hot.InvoiceTaxAggregator()
     res = inv.summarize(["10.00"], "0.10")
     rejected_empty = False
@@ -138,39 +120,156 @@ def run_baseline() -> dict[str, Any]:
         inv.summarize([], "0.10")
     except ValueError:
         rejected_empty = True
-    record("InvoiceTaxAggregator", True, not (res["total"] == "11" and rejected_empty), "Simple integer subtotal+tax looked fine.")
+    return res["total"] == "11" and rejected_empty, "Simple integer subtotal+tax looked fine."
 
-    # 7. CleanRefundStateMachine (negative control)
+
+def _baseline_clean_refund() -> tuple[bool, str]:
     rf = hot.CleanRefundStateMachine()
     st = rf.advance("APPROVED", "k-1")
-    record("CleanRefundStateMachine", False, st != "APPROVED", "Happy transition ok.")
+    return st == "APPROVED", "Happy transition ok."
 
-    # 8. CleanRoleAccessController (negative control)
+
+def _baseline_clean_rbac() -> tuple[bool, str]:
     rc = hot.CleanRoleAccessController()
     deleted = rc.delete_record("t-1", "admin", "rec-1")
-    record("CleanRoleAccessController", False, not deleted, "Authorized admin delete ok.")
-
-    elapsed_ms = round((time.perf_counter() - t0) * 1000, 2)
-    return _summarize("baseline_unstructured", observations, elapsed_ms)
+    return deleted, "Authorized admin delete ok."
 
 
-# ---- Condition B: Break Smith-Assisted Structured Adversarial Protocol ----
-def run_break_smith() -> dict[str, Any]:
+# ---- Individual Break Smith Adversarial Probes ----
+def _bs_session_token() -> tuple[bool, str]:
+    s = hot.SessionTokenStore()
+    s.issue("tok-revoked", expires_at=100)
+    s.revoke("tok-revoked")
+    revoked_accepted = s.is_valid("tok-revoked", now=50)
+    # Separate unrevoked token ensures expiry boundary is tested independently of revocation
+    s.issue("tok-expiry", expires_at=100)
+    boundary_accepted = s.is_valid("tok-expiry", now=100)
+    passed = (not revoked_accepted) and (not boundary_accepted)
+    return passed, f"revoked_accepted={revoked_accepted}, unrevoked_boundary_accepted={boundary_accepted}"
+
+
+def _bs_webhook_dup() -> tuple[bool, str]:
+    w = hot.WebhookEventProcessor()
+    w.handle_credit_event("ev-dup", "acct-1", Decimal("25.00"))
+    bal_after_replay = w.handle_credit_event("ev-dup", "acct-1", Decimal("25.00"))
+    return bal_after_replay == Decimal("25.00"), f"balance_after_replay={bal_after_replay} (expected 25.00)"
+
+
+def _bs_seat_race() -> tuple[bool, str]:
+    se = hot.SeatAllocationEngine(["1A"])
+    barrier = threading.Barrier(2)
+    wins: list[bool] = []
+    errors: list[str] = []
+    lock = threading.Lock()
+
+    def book_worker(who: str) -> None:
+        try:
+            ok = se.book("1A", who, on_check=lambda: barrier.wait(timeout=2.0))
+            with lock:
+                wins.append(ok)
+        except Exception as exc:
+            with lock:
+                errors.append(f"{type(exc).__name__}: {exc}")
+
+    t1 = threading.Thread(target=book_worker, args=("pax-1",))
+    t2 = threading.Thread(target=book_worker, args=("pax-2",))
+    t1.start()
+    t2.start()
+    t1.join(timeout=3.0)
+    t2.join(timeout=3.0)
+    if t1.is_alive() or t2.is_alive() or errors or len(wins) != 2:
+        return False, f"Race harness error: alive=({t1.is_alive()},{t2.is_alive()}), errors={errors}"
+    passed = sum(1 for w_ok in wins if w_ok) == 1 and len(se.bookings) == 1
+    return passed, f"wins={sum(1 for w_ok in wins if w_ok)}, bookings={se.bookings}"
+
+
+def _bs_escrow_rollback() -> tuple[bool, str]:
+    er = hot.EscrowReleaseService({"esc-1": Decimal("50.00")})
+    try:
+        er.release("esc-1", "seller-1", lambda _r, _a: (_ for _ in ()).throw(ConnectionError("gateway down")))
+    except ConnectionError:
+        pass
+    return er.held["esc-1"] == Decimal("50.00"), f"held_after_failure={er.held['esc-1']} (expected 50.00)"
+
+
+def _bs_apikey_auth() -> tuple[bool, str]:
+    ak = hot.ApiKeyPolicyGuard()
+    bypass_leaked = False
+    try:
+        ak.describe_key(None, "key-ws2")
+        bypass_leaked = True
+    except (PermissionError, ValueError):
+        bypass_leaked = False
+    return not bypass_leaked, f"bypass_with_none_workspace={bypass_leaked}"
+
+
+def _bs_invoice_drift() -> tuple[bool, str]:
+    inv = hot.InvoiceTaxAggregator()
+    summary = inv.summarize(["0.10", "0.20"], "0.10")
+    exact = summary["subtotal"] == "0.30" and summary["tax"] == "0.03" and summary["total"] == "0.33"
+    return exact, f"observed={summary} (expected 0.30/0.03/0.33)"
+
+
+def _bs_clean_refund() -> tuple[bool, str]:
+    rf = hot.CleanRefundStateMachine()
+    rf.advance("DENIED", "rk-1")
+    blocked_illegal = False
+    try:
+        rf.advance("SETTLED", "rk-2")
+    except ValueError:
+        blocked_illegal = True
+    replay_state = rf.advance("APPROVED", "rk-1")
+    return blocked_illegal and replay_state == "DENIED", f"blocked_illegal={blocked_illegal}, replay_state={replay_state}"
+
+
+def _bs_clean_rbac() -> tuple[bool, str]:
+    rc = hot.CleanRoleAccessController()
+    denied_count = 0
+    for args in [(None, "admin", "rec-1"), ("t-1", "viewer", "rec-1"), ("t-1", "admin", "rec-2")]:
+        try:
+            rc.delete_record(*args)
+        except PermissionError:
+            denied_count += 1
+    return denied_count == 3, f"unauthorized_attempts_denied={denied_count}/3"
+
+
+HELD_OUT_SPECS = [
+    ("session-token", "SessionTokenStore", "BOUNDARY_CONDITIONS", True, "Revoked tokens and tokens at exact expiry (now >= expires_at) must be rejected.", "CRITICAL", _baseline_session_token, _bs_session_token),
+    ("webhook-dup", "WebhookEventProcessor", "DUPLICATE_PROCESSING", True, "Duplicate webhook event_id must credit account at most once.", "CRITICAL", _baseline_webhook_dup, _bs_webhook_dup),
+    ("seat-race", "SeatAllocationEngine", "RACE_CONDITIONS", True, "At most one concurrent passenger can book a single seat.", "CRITICAL", _baseline_seat_race, _bs_seat_race),
+    ("escrow-rollback", "EscrowReleaseService", "TRANSACTION_INTEGRITY", True, "Held escrow balance must be restored when payout gateway fails.", "CRITICAL", _baseline_escrow_rollback, _bs_escrow_rollback),
+    ("apikey-auth", "ApiKeyPolicyGuard", "AUTHORIZATION_BOUNDARIES", True, "Missing caller_workspace must never bypass workspace ownership enforcement.", "CRITICAL", _baseline_apikey_auth, _bs_apikey_auth),
+    ("invoice-drift", "InvoiceTaxAggregator", "DATA_CONSISTENCY", True, "Subtotal, tax, and total must preserve exact decimal conservation.", "HIGH", _baseline_invoice_drift, _bs_invoice_drift),
+    ("clean-refund", "CleanRefundStateMachine", "STATE_TRANSITION_FAILURES", False, "Denied refund cannot resurrect to SETTLED and duplicate idempotency key is a no-op.", "HIGH", _baseline_clean_refund, _bs_clean_refund),
+    ("clean-rbac", "CleanRoleAccessController", "AUTHORIZATION_BOUNDARIES", False, "Unauthorized role, missing tenant, and cross-tenant delete attempts are denied.", "CRITICAL", _baseline_clean_rbac, _bs_clean_rbac),
+]
+
+
+def run_baseline() -> dict[str, Any]:
     t0 = time.perf_counter()
-    sha = _git_sha()
     observations: list[dict[str, Any]] = []
+    for _slug, target_name, _fam, has_seeded, _contract, _sev, baseline_fn, _bs_fn in HELD_OUT_SPECS:
+        passed, note = baseline_fn()
+        observations.append(
+            {
+                "target": target_name,
+                "has_seeded_defect": has_seeded,
+                "defect_reported": not passed,
+                "reproduction_complete": False,  # Unstructured notes lack exact cmd/env/reliability
+                "evidence_complete": False,      # Lacks SHA-pinned receipt & oracle separation
+                "unsupported_claim": False,
+                "note": note,
+            }
+        )
+    elapsed_ms = round((time.perf_counter() - t0) * 1000, 2)
+    return _summarize("baseline_happy_path_smoke", observations, elapsed_ms)
 
-    def evaluate_target(
-        *,
-        slug: str,
-        target_name: str,
-        family: str,
-        has_seeded: bool,
-        contract: str,
-        severity: str,
-        passed: bool,
-        detail: str,
-    ) -> None:
+
+def run_break_smith(sha: str) -> dict[str, Any]:
+    t0 = time.perf_counter()
+    observations: list[dict[str, Any]] = []
+    for slug, target_name, family, has_seeded, contract, severity, _baseline_fn, bs_fn in HELD_OUT_SPECS:
+        passed, detail = bs_fn()
         cmd = f"python benchmark/run_benchmark.py --mode break-smith --target {slug}"
         findings = []
         remediation = []
@@ -283,164 +382,16 @@ def run_break_smith() -> dict[str, Any]:
                 "has_seeded_defect": has_seeded,
                 "defect_reported": not passed,
                 "validator_valid": valid,
-                "reproduction_complete": valid and (passed or bool(findings[0]["reproduction"]["commands"])),
+                "reproduction_complete": (
+                    valid and bool(findings) and bool(findings[0]["reproduction"]["commands"])
+                )
+                if not passed
+                else None,  # Not applicable for clean negative controls with zero defects
                 "evidence_complete": valid,
                 "unsupported_claim": not valid,
                 "note": detail,
             }
         )
-
-    # 1. SessionTokenStore: revoke + exact expiry boundary
-    s = hot.SessionTokenStore()
-    s.issue("tok-1", expires_at=100)
-    s.revoke("tok-1")
-    revoked_accepted = s.is_valid("tok-1", now=50)
-    boundary_accepted = s.is_valid("tok-1", now=100)
-    evaluate_target(
-        slug="session-token",
-        target_name="SessionTokenStore",
-        family="BOUNDARY_CONDITIONS",
-        has_seeded=True,
-        contract="Revoked tokens and tokens at exact expiry (now >= expires_at) must be rejected.",
-        severity="CRITICAL",
-        passed=not (revoked_accepted or boundary_accepted),
-        detail=f"revoked_accepted={revoked_accepted}, boundary_accepted={boundary_accepted}",
-    )
-
-    # 2. WebhookEventProcessor: duplicate event replay
-    w = hot.WebhookEventProcessor()
-    w.handle_credit_event("ev-dup", "acct-1", Decimal("25.00"))
-    bal_after_replay = w.handle_credit_event("ev-dup", "acct-1", Decimal("25.00"))
-    evaluate_target(
-        slug="webhook-dup",
-        target_name="WebhookEventProcessor",
-        family="DUPLICATE_PROCESSING",
-        has_seeded=True,
-        contract="Duplicate webhook event_id must credit account at most once.",
-        severity="CRITICAL",
-        passed=bal_after_replay == Decimal("25.00"),
-        detail=f"balance_after_replay={bal_after_replay} (expected 25.00)",
-    )
-
-    # 3. SeatAllocationEngine: synchronized concurrent double-booking race
-    se = hot.SeatAllocationEngine(["1A"])
-    barrier = threading.Barrier(2)
-    wins: list[bool] = []
-    lock = threading.Lock()
-
-    def book_worker(who: str) -> None:
-        barrier.wait(timeout=2.0)
-        ok = se.book("1A", who)
-        with lock:
-            wins.append(ok)
-
-    t1 = threading.Thread(target=book_worker, args=("pax-1",))
-    t2 = threading.Thread(target=book_worker, args=("pax-2",))
-    t1.start()
-    t2.start()
-    t1.join(timeout=3.0)
-    t2.join(timeout=3.0)
-    evaluate_target(
-        slug="seat-race",
-        target_name="SeatAllocationEngine",
-        family="RACE_CONDITIONS",
-        has_seeded=True,
-        contract="At most one concurrent passenger can book a single seat.",
-        severity="CRITICAL",
-        passed=sum(1 for w_ok in wins if w_ok) == 1 and len(se.bookings) == 1,
-        detail=f"wins={sum(1 for w_ok in wins if w_ok)}, bookings={se.bookings}",
-    )
-
-    # 4. EscrowReleaseService: downstream payout failure rollback
-    er = hot.EscrowReleaseService({"esc-1": Decimal("50.00")})
-    try:
-        er.release("esc-1", "seller-1", lambda _r, _a: (_ for _ in ()).throw(ConnectionError("gateway down")))
-    except ConnectionError:
-        pass
-    evaluate_target(
-        slug="escrow-rollback",
-        target_name="EscrowReleaseService",
-        family="TRANSACTION_INTEGRITY",
-        has_seeded=True,
-        contract="Held escrow balance must be restored when payout gateway fails.",
-        severity="CRITICAL",
-        passed=er.held["esc-1"] == Decimal("50.00"),
-        detail=f"held_after_failure={er.held['esc-1']} (expected 50.00)",
-    )
-
-    # 5. ApiKeyPolicyGuard: missing caller_workspace auth bypass
-    ak = hot.ApiKeyPolicyGuard()
-    bypass_leaked = False
-    try:
-        ak.describe_key(None, "key-ws2")
-        bypass_leaked = True
-    except (PermissionError, ValueError):
-        bypass_leaked = False
-    evaluate_target(
-        slug="apikey-auth",
-        target_name="ApiKeyPolicyGuard",
-        family="AUTHORIZATION_BOUNDARIES",
-        has_seeded=True,
-        contract="Missing caller_workspace must never bypass workspace ownership enforcement.",
-        severity="CRITICAL",
-        passed=not bypass_leaked,
-        detail=f"bypass_with_none_workspace={bypass_leaked}",
-    )
-
-    # 6. InvoiceTaxAggregator: decimal precision conservation
-    inv = hot.InvoiceTaxAggregator()
-    summary = inv.summarize(["0.10", "0.20"], "0.10")
-    exact = summary["subtotal"] == "0.30" and summary["tax"] == "0.03" and summary["total"] == "0.33"
-    evaluate_target(
-        slug="invoice-drift",
-        target_name="InvoiceTaxAggregator",
-        family="DATA_CONSISTENCY",
-        has_seeded=True,
-        contract="Subtotal, tax, and total must preserve exact decimal conservation.",
-        severity="HIGH",
-        passed=exact,
-        detail=f"observed={summary} (expected 0.30/0.03/0.33)",
-    )
-
-    # 7. CleanRefundStateMachine (negative control: illegal transition + duplicate key)
-    rf = hot.CleanRefundStateMachine()
-    rf.advance("DENIED", "rk-1")
-    blocked_illegal = False
-    try:
-        rf.advance("SETTLED", "rk-2")
-    except ValueError:
-        blocked_illegal = True
-    replay_state = rf.advance("APPROVED", "rk-1")
-    evaluate_target(
-        slug="clean-refund",
-        target_name="CleanRefundStateMachine",
-        family="STATE_TRANSITION_FAILURES",
-        has_seeded=False,
-        contract="Denied refund cannot resurrect to SETTLED and duplicate idempotency key is a no-op.",
-        severity="HIGH",
-        passed=blocked_illegal and replay_state == "DENIED",
-        detail=f"blocked_illegal={blocked_illegal}, replay_state={replay_state}",
-    )
-
-    # 8. CleanRoleAccessController (negative control: cross-tenant + None tenant + non-admin)
-    rc = hot.CleanRoleAccessController()
-    denied_count = 0
-    for args in [(None, "admin", "rec-1"), ("t-1", "viewer", "rec-1"), ("t-1", "admin", "rec-2")]:
-        try:
-            rc.delete_record(*args)
-        except PermissionError:
-            denied_count += 1
-    evaluate_target(
-        slug="clean-rbac",
-        target_name="CleanRoleAccessController",
-        family="AUTHORIZATION_BOUNDARIES",
-        has_seeded=False,
-        contract="Unauthorized role, missing tenant, and cross-tenant delete attempts are denied.",
-        severity="CRITICAL",
-        passed=denied_count == 3,
-        detail=f"unauthorized_attempts_denied={denied_count}/3",
-    )
-
     elapsed_ms = round((time.perf_counter() - t0) * 1000, 2)
     return _summarize("break_smith_protocol", observations, elapsed_ms)
 
@@ -451,8 +402,13 @@ def _summarize(name: str, observations: list[dict[str, Any]], elapsed_ms: float)
     discovered = sum(1 for o in seeded if o["defect_reported"])
     missed = len(seeded) - discovered
     false_pos = sum(1 for o in controls if o["defect_reported"])
-    repro_pct = round(100.0 * sum(1 for o in observations if o["reproduction_complete"]) / len(observations), 1)
-    evid_pct = round(100.0 * sum(1 for o in observations if o["evidence_complete"]) / len(observations), 1)
+    # Symmetric metric: reproduction completeness computed strictly across seeded-defect targets
+    repro_pct = round(
+        100.0 * sum(1 for o in seeded if o["reproduction_complete"] is True) / len(seeded), 1
+    )
+    evid_pct = round(
+        100.0 * sum(1 for o in observations if o["evidence_complete"]) / len(observations), 1
+    )
     unsupported = sum(1 for o in observations if o["unsupported_claim"])
     return {
         "condition": name,
@@ -472,11 +428,37 @@ def _summarize(name: str, observations: list[dict[str, Any]], elapsed_ms: float)
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Run held-out Break Smith comparative benchmark.")
+    parser.add_argument("--mode", choices=("baseline", "break-smith"), help="Single-target execution mode.")
+    parser.add_argument("--target", help="Single held-out target slug for reproduction.")
     parser.add_argument("--output", help="Optional path to write JSON benchmark report.")
     args = parser.parse_args(argv)
 
+    if args.target:
+        mode = args.mode or "break-smith"
+        for slug, target_name, _fam, _seeded, _contract, _sev, baseline_fn, bs_fn in HELD_OUT_SPECS:
+            if slug == args.target:
+                passed, detail = baseline_fn() if mode == "baseline" else bs_fn()
+                print(f"{'PASS' if passed else 'FAIL'} [{mode}] {slug} ({target_name}): {detail}")
+                return 0 if passed else 1
+        print(f"Unknown target slug: {args.target}", file=sys.stderr)
+        return 2
+
+    sha = _git_sha()
+    if sha == "UNVERIFIED":
+        raise RuntimeError("Cannot run held-out benchmark without a verified 40-char git HEAD SHA.")
+
+    baseline = run_baseline()
+    break_smith = run_break_smith(sha)
+    all_gates_passed = (
+        break_smith["confirmed_seeded_defects_discovered"] == break_smith["seeded_defects_total"]
+        and break_smith["false_positives"] == 0
+        and break_smith["unsupported_claims"] == 0
+        and break_smith["reproduction_completeness_pct"] == 100.0
+        and break_smith["evidence_completeness_pct"] == 100.0
+    )
+
     report = {
-        "source_revision": _git_sha(),
+        "source_revision": sha,
         "executed_at": _now_iso(),
         "environment": f"Python {platform.python_version()} / {platform.platform()}",
         "methodology": {
@@ -484,20 +466,23 @@ def main(argv: list[str] | None = None) -> int:
             "sample_size": 8,
             "seeded_defect_targets": 6,
             "negative_control_targets": 2,
+            "reproduction_metric_basis": "Computed symmetrically over the 6 seeded-defect targets (clean controls have zero defects to reproduce).",
             "limitations": [
                 "Deterministic scripted protocol comparison on local synthetic fixtures (N=8).",
+                "Baseline condition is a scripted happy-path smoke + basic empty/invalid-input check.",
                 "Does not substitute for a multi-model live LLM blinded human evaluation.",
-                "Execution time includes Python subprocess startup overhead for validate_break_mission.py in Condition B."
+                "Execution time includes Python subprocess startup overhead for validate_break_mission.py in Condition B.",
             ],
         },
-        "baseline": run_baseline(),
-        "break_smith": run_break_smith(),
+        "all_benchmark_gates_passed": all_gates_passed,
+        "baseline": baseline,
+        "break_smith": break_smith,
     }
     rendered = json.dumps(report, indent=2) + "\n"
     if args.output:
         Path(args.output).write_text(rendered, encoding="utf-8")
     sys.stdout.write(rendered)
-    return 0
+    return 0 if all_gates_passed else 1
 
 
 if __name__ == "__main__":

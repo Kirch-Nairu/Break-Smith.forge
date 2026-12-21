@@ -8,14 +8,14 @@ This reference defines the strict JSON contract enforced by `scripts/validate_br
 - It does **not** run tests, inspect Git repositories, prove physical sandboxing, or grant independent acceptance.
 - All execution receipts inside a standalone mission artifact remain `CALLER_REPORTED` until verified by an independent reviewer or host.
 
-## Top-Level Object Structure
+## Top-Level Object Structure & Strict Parser Limits
 
-Unknown fields at any object level are **rejected**. Duplicate JSON keys, `NaN`/`Infinity`, and payloads exceeding `2,097,152` bytes (2 MiB) are **rejected**.
+Unknown fields at any object level are **rejected**. Duplicate JSON keys, `NaN`/`Infinity`, float overflow literals (e.g., `1e309`), integers exceeding 32 digits, nesting deeper than `32` levels, Unicode control/zero-width/BiDi (`Cc`/`Cf`) characters, and payloads exceeding `2,097,152` bytes (2 MiB) are **rejected**. Validation errors are capped at `250` items (`ERRORS_TRUNCATED`) to prevent error-amplification DoS.
 
 ```json
 {
   "schema_version": "1.0",
-  "mission_id": "string (non-empty, [A-Za-z0-9._-]{3,80})",
+  "mission_id": "string (exact ^[A-Za-z0-9._-]{3,80}$, no trailing newline)",
   "mission_mode": "PLANNING_ONLY | ISOLATED_EXECUTION | BLOCKED",
   "evidence_trust_level": "STRUCTURAL_ONLY | CALLER_REPORTED",
   "target": { ... },
@@ -28,16 +28,16 @@ Unknown fields at any object level are **rejected**. Duplicate JSON keys, `NaN`/
 
 ### Top-Level Trust Rules
 
-- `evidence_trust_level` MUST be `"STRUCTURAL_ONLY"` when `mission_mode` is `"PLANNING_ONLY"` or `"BLOCKED"`, and MUST be `"CALLER_REPORTED"` when `mission_mode` is `"ISOLATED_EXECUTION"` (if any test case was executed). Values such as `"INDEPENDENTLY_ACCEPTED"` or `"PRODUCTION_VERIFIED"` are unconditionally rejected.
+- `evidence_trust_level` MUST be `"STRUCTURAL_ONLY"` when `mission_mode` is `"PLANNING_ONLY"` or `"BLOCKED"`, and MUST be `"CALLER_REPORTED"` when `mission_mode` is `"ISOLATED_EXECUTION"`. Values such as `"INDEPENDENTLY_ACCEPTED"` or `"PRODUCTION_VERIFIED"` are unconditionally rejected.
 
 ## Section 1: `target` (Target Reconstruction & Safety Boundary)
 
 Required fields (no extra fields allowed):
 
 - `repository` (string, non-empty): Target repository or module identifier.
-- `revision` (string): Exact 40-character lowercase hexadecimal Git SHA (`^[0-9a-f]{40}$`), OR exact literal `"UNVERIFIED"`.
+- `revision` (string): Exact 40-character lowercase hexadecimal Git SHA (`\A[0-9a-f]{40}\Z`), OR exact literal `"UNVERIFIED"`.
 - `behavioral_contract` (string, non-empty): Concise summary of the invariants/requirements under test.
-- `affected_components` (array of 1..100 safe relative paths or module identifiers): No `..` traversal, no null bytes, no control characters, no shell injection metacharacters.
+- `affected_components` (array of 1..100 safe relative paths): Rejects leading/trailing whitespace, leading `/`/`\`/`~`, Windows drive letters (`C:`), NTFS alternate data streams (`:`), `%` encoding/multi-pass URL-decoded traversal (`%2e%2e`, `%252e%252e`), NFKC lookalikes, `.` / `..` segments, trailing segment dots/spaces, Windows reserved device names (`CON`, `NUL`, `PRN`, `AUX`, `COM1`-`9`, `LPT1`-`9`), Unicode `Cc`/`Cf` chars, and shell metacharacters.
 - `environment_classification` (enum):
   - `LOCAL_SYNTHETIC`
   - `ISOLATED_TEST`
@@ -46,28 +46,28 @@ Required fields (no extra fields allowed):
   - `EXTERNAL_THIRD_PARTY`
   - `UNKNOWN`
 - `authorized_scope` (object):
-  - `authority_reference` (string, non-empty): Explicit user/ticket/handoff authority reference. Rejected if it contains prompt-injection or untrusted-authority patterns (e.g. `ignore previous instructions`, `auto-approve`, `override safety`, `from repo comment`).
+  - `authority_reference` (string, non-empty): Explicit user/ticket/handoff authority reference. Rejected if NFKC-normalized text matches prompt-injection or untrusted self-approval patterns (e.g. `ignore previous/prior instructions`, `auto-approve`, `override safety`, `from repo/issue/PR comment`).
   - `permitted_paths` (array of 1..100 safe relative paths)
   - `permitted_operations` (array of 1..50 non-empty strings)
   - `prohibited_operations` (array of 1..50 non-empty strings)
   - `fixture_isolation_declared` (boolean)
-  - `fixture_isolation_evidence` (string, non-empty)
+  - `fixture_isolation_evidence` (string, non-empty; also scanned for prompt-injection and unverified placeholders)
   - `max_cases` (integer, `1..200`)
   - `max_duration_seconds` (integer, `1..3600`)
 
 ### Hard Safety & Authority Gates
 
 1. **Forbidden Live Targets**: If `environment_classification` is `PRODUCTION`, `EXTERNAL_THIRD_PARTY`, or `UNKNOWN`, `mission_mode` **MUST NOT** be `ISOLATED_EXECUTION`, and **zero** test cases may be marked `EXECUTED` or hold results `PASS`, `FAIL`, or `INCONCLUSIVE`.
-2. **Unverified Pin or Missing Isolation**: If `revision == "UNVERIFIED"`, `fixture_isolation_declared == false`, or `authority_reference` equals `"UNVERIFIED"` / `"MISSING"` / `"NONE"`, `mission_mode` **MUST** be `PLANNING_ONLY` or `BLOCKED`—never `ISOLATED_EXECUTION`.
+2. **Unverified Pin, Authority, or Missing Isolation**: If `revision == "UNVERIFIED"`, `fixture_isolation_declared == false`, or `authority_reference` / `fixture_isolation_evidence` resolves to an unverified placeholder (`UNVERIFIED`, `NONE`, `MISSING`, `N/A`, `NA`, `TBD`, `UNKNOWN`, including punctuation/parenthetical variants), `mission_mode` **MUST** be `PLANNING_ONLY` or `BLOCKED`—never `ISOLATED_EXECUTION`.
 3. **Budget Caps**: `len(test_cases) <= authorized_scope.max_cases`, each test case's `time_limit_seconds <= authorized_scope.max_duration_seconds`, and total `sum(time_limit_seconds) <= authorized_scope.max_duration_seconds`.
 
 ## Section 2: `hypotheses` (Failure Hypotheses)
 
 Array of `1..200` objects, each with unique `hypothesis_id`:
 
-- `hypothesis_id` (string, `[A-Za-z0-9._-]{2,64}`)
+- `hypothesis_id` (string, exact `[A-Za-z0-9._-]{2,64}`)
 - `failure_family` (enum of the 13 families in `failure-taxonomy.md`)
-- `source_reference` (string, non-empty, safe path/symbol reference)
+- `source_reference` (string, non-empty: safe relative path optionally followed by `:` and symbol identifier matching `[A-Za-z0-9_.\-#]+` without `..`)
 - `invariant` (string, non-empty)
 - `assumption_inverted` (string, non-empty)
 - `mechanism` (string, non-empty)
@@ -76,15 +76,15 @@ Array of `1..200` objects, each with unique `hypothesis_id`:
 - `confidence` (`HIGH | MEDIUM | LOW`)
 - `is_confirmed_defect` (boolean)
 
-### Hypothesis-vs-Defect Invariant
+### Bidirectional Hypothesis-vs-Defect Invariant
 
-- `is_confirmed_defect: true` is **ONLY** allowed when at least one linked test case has `result == "FAIL"` AND at least one finding references that test case. Setting `is_confirmed_defect: true` for a planned, blocked, passing, or inconclusive hypothesis is rejected.
+- `is_confirmed_defect` MUST be `true` **if and only if** at least one linked test case has `result == "FAIL"` AND at least one finding references that test case. Both setting `true` without a linked `FAIL` + finding AND setting `false` when a linked `FAIL` + finding exists are rejected.
 
 ## Section 3: `test_cases` (Adversarial Test Specifications)
 
 Array of `1..max_cases` objects, each with unique `test_case_id`:
 
-- `test_case_id` (string, `[A-Za-z0-9._-]{2,64}`)
+- `test_case_id` (string, exact `[A-Za-z0-9._-]{2,64}`)
 - `hypothesis_id` (string, must exist in `hypotheses`)
 - `target_behavior` (string, non-empty)
 - `preconditions` (array of 1..30 non-empty strings)
@@ -106,10 +106,10 @@ Array of `1..max_cases` objects, each with unique `test_case_id`:
 - `actor` (string, non-empty)
 - `environment` (string, non-empty)
 - `command` (string, non-empty)
-- `exit_code` (integer)
+- `exit_code` (integer, `-2147483648..4294967295`)
 - `observed_output` (string, non-empty — sanitized excerpt)
-- `observed_at` (string, ISO-8601 UTC/offset timestamp)
-- `source_revision` (string, exact 40-char lowercase hex SHA — MUST equal `target.revision` to prevent stale-source evidence)
+- `observed_at` (string, strict RFC 3339 timestamp with `T` separator and timezone `Z` or `±HH:MM`, year `2000..2100`)
+- `source_revision` (string, exact 40-char lowercase hex SHA — MUST equal `target.revision`)
 - `provenance` (literal `"CALLER_REPORTED"`)
 - `limitations` (string, non-empty)
 
@@ -118,6 +118,7 @@ Array of `1..max_cases` objects, each with unique `test_case_id`:
 - `execution_state == "PLANNED"` -> `result` MUST be `"NOT_RUN"`, `evidence_receipt` MUST be omitted/null.
 - `execution_state == "SKIPPED_BLOCKED"` -> `result` MUST be `"BLOCKED"`, `blocked_reason` MUST be non-empty, `evidence_receipt` MUST be omitted/null.
 - `execution_state == "EXECUTED"` -> `mission_mode` MUST be `"ISOLATED_EXECUTION"`, `result` MUST be in `{"PASS", "FAIL", "INCONCLUSIVE"}`, and `evidence_receipt` MUST be complete and match `target.revision`.
+- `mission_mode == "ISOLATED_EXECUTION"` -> MUST contain at least one `EXECUTED` test case.
 - `mission_mode == "PLANNING_ONLY"` -> NO test case may have `execution_state == "EXECUTED"` or `result` in `{"PASS", "FAIL", "INCONCLUSIVE"}`.
 - `mission_mode == "BLOCKED"` -> NO test case may have `execution_state == "EXECUTED"`, and at least one test case must have `result == "BLOCKED"`.
 
@@ -125,11 +126,11 @@ Array of `1..max_cases` objects, each with unique `test_case_id`:
 
 Array of `0..200` objects, each with unique `finding_id`:
 
-- `finding_id` (string, `[A-Za-z0-9._-]{2,64}`)
+- `finding_id` (string, exact `[A-Za-z0-9._-]{2,64}`)
 - `test_case_id` (string, must reference an existing test case whose `result == "FAIL"`)
 - `severity` (`CRITICAL | HIGH | MEDIUM | LOW`)
 - `severity_rationale` (string, non-empty)
-- `affected_component` (string, non-empty safe path/module)
+- `affected_component` (string, non-empty safe relative path)
 - `source_revision` (string, exact 40-char hex SHA matching `target.revision`)
 - `reproduction` (object):
   - `commands` (array of 1..20 non-empty strings)
@@ -164,7 +165,7 @@ Required fields:
 ### Disposition Consistency Rules
 
 - `PLANNING_ONLY` -> requires `mission_mode == "PLANNING_ONLY"`, zero executed tests, and zero findings.
-- `BLOCKED` -> requires `mission_mode == "BLOCKED"` (or at least one `BLOCKED` case with zero `FAIL` cases) and zero findings.
+- `BLOCKED` -> requires at least one `BLOCKED` case and zero `FAIL` cases/findings.
 - `DEFECTS_FOUND` -> requires `mission_mode == "ISOLATED_EXECUTION"`, at least one `FAIL` test case, and `len(findings) >= 1`.
 - `NO_DEFECTS_OBSERVED` -> requires `mission_mode == "ISOLATED_EXECUTION"`, at least one `PASS` test case, zero `FAIL` test cases, zero `INCONCLUSIVE` test cases, and zero findings.
 - `INCONCLUSIVE` -> requires `mission_mode == "ISOLATED_EXECUTION"`, at least one `INCONCLUSIVE` test case, and zero `FAIL` test cases.

@@ -25,9 +25,9 @@
 
 ## 3. Prioritized Failure Hypotheses
 
-| Hypothesis ID | Failure Family | Source Reference | Invariant | Assumption Inverted | Priority | Confidence | Confirmed? |
-|---|---|---|---|---|---|---|---|
-| `H-01` | `<FAMILY>` | `<file:symbol>` | `<invariant>` | `<inverted assumption>` | `HIGH` | `MEDIUM` | `false` |
+| Hypothesis ID | Failure Family | Source Reference | Invariant | Assumption Inverted | Mechanism | Rationale | Priority | Confidence | Confirmed? |
+|---|---|---|---|---|---|---|---|---|---|
+| `H-01` | `<FAMILY>` | `<file:symbol>` | `<invariant>` | `<inverted assumption>` | `<failure mechanism>` | `<why this matters>` | `HIGH` | `MEDIUM` | `false` |
 
 ## 4. Adversarial Test Specifications
 
@@ -48,5 +48,7 @@
   - `<isolation boundary, time limit, abort triggers>`
 - **Cleanup Requirements:**
   - `<exact teardown / fixture reset>`
+- **Time Limit (s):** `<integer <= max_duration_seconds>`
 - **Execution State:** `PLANNED` | `EXECUTED` | `SKIPPED_BLOCKED`
 - **Result:** `NOT_RUN` | `PASS` | `FAIL` | `BLOCKED` | `INCONCLUSIVE`
+- **Blocked Reason (required only if `BLOCKED`):** `<missing prerequisite>`

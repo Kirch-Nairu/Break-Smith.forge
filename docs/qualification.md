@@ -1,6 +1,6 @@
 # Verification and qualification plan
 
-Status: NOT_RUN — no implementation or host benchmark exists.
+> **Status Update:** Deterministic validator unit tests (`tests/`), the 13-family synthetic qualification corpus (`qualification/`), held-out deterministic benchmark (`benchmark/`), and isolated ZIP package verification (`scripts/verify_package.py`) have been executed for Release Candidate `1.0.0-rc.1` — see [docs/evidence/RELEASE_CANDIDATE_EVIDENCE.md](evidence/RELEASE_CANDIDATE_EVIDENCE.md). Live multi-model LLM blinded evaluation remains `NOT_RUN`.
 
 ## First qualify deterministic behavior
 
