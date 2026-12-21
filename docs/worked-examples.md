@@ -1,5 +1,7 @@
 # Worked examples
 
+> **Historical Design Foundation Note:** These pre-implementation synthetic scenarios (`91d0166`) are preserved for continuity. For the shipped Release Candidate `1.0.0-rc.1` demonstrations and validated JSON missions, see [break-smith/references/demonstrations.md](../break-smith/references/demonstrations.md) and [break-smith/examples/](../break-smith/examples/sample-break-mission.json).
+
 All cases below are synthetic specifications, not executed experiments. No benchmark or observed failure is claimed.
 
 ## A — Duplicate transaction

@@ -10,7 +10,7 @@ This reference defines the strict JSON contract enforced by `scripts/validate_br
 
 ## Top-Level Object Structure & Strict Parser Limits
 
-Unknown fields at any object level are **rejected**. Duplicate JSON keys, `NaN`/`Infinity`, float overflow literals (e.g., `1e309`), integers exceeding 32 digits, nesting deeper than `32` levels, Unicode control/zero-width/BiDi (`Cc`/`Cf`) characters, and payloads exceeding `2,097,152` bytes (2 MiB) are **rejected**. Validation errors are capped at `250` items (`ERRORS_TRUNCATED`) to prevent error-amplification DoS.
+Unknown fields at any object level are **rejected**. Duplicate JSON keys, `NaN`/`Infinity`, float overflow literals (e.g., `1e309`), integers exceeding 32 digits, unpaired UTF-16 surrogates (`\uD800`–`\uDFFF`), nesting deeper than `32` levels, Unicode control/zero-width/BiDi/line-separator (`Cc`/`Cf`/`Cs`/`Zl`/`Zp`) characters, and payloads exceeding `2,097,152` bytes (2 MiB) are **rejected**. Validation errors are capped at `250` items (`ERRORS_TRUNCATED`) to prevent error-amplification DoS.
 
 ```json
 {
@@ -158,7 +158,7 @@ Required fields:
 - `auto_mutation_performed` (boolean): **MUST be `false`**. Break Smith never silently modifies customer application code.
 - `independent_review_required` (boolean): **MUST be `true`**.
 - `disposition` (`PLANNING_ONLY | DEFECTS_FOUND | NO_DEFECTS_OBSERVED | BLOCKED | INCONCLUSIVE`)
-- `remediation_tasks` (array of strings): MUST be non-empty when `findings` is non-empty; MAY be empty when zero defects were found.
+- `remediation_tasks` (array of `0..100` strings): MUST be non-empty when `findings` is non-empty; MAY be empty when zero defects were found.
 - `limitations` (array of 1..30 non-empty strings): Mandatory disclosure of untested surfaces, environment differences, and contract boundaries.
 - `next_owner_action` (string, non-empty)
 

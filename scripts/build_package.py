@@ -12,6 +12,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -43,35 +44,52 @@ def _sha256_bytes(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
-def _git_output(args: list[str]) -> str:
-    res = subprocess.run(
-        ["git", "-C", str(REPO_ROOT), *args],
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-    return res.stdout.strip() if res.returncode == 0 else "UNVERIFIED"
+def _is_link_or_junction(path: Path) -> bool:
+    if path.is_symlink():
+        return True
+    isjunction = getattr(os.path, "isjunction", None)
+    return bool(isjunction and isjunction(path))
+
+
+def _git_output(args: list[str]) -> tuple[bool, str]:
+    try:
+        res = subprocess.run(
+            ["git", "-C", str(REPO_ROOT), *args],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+    except OSError:
+        return False, "UNVERIFIED"
+    return (res.returncode == 0), (res.stdout.strip() if res.returncode == 0 else "UNVERIFIED")
 
 
 def build_package(*, allow_dirty: bool = False) -> dict:
-    if not SOURCE_DIR.is_dir():
-        raise FileNotFoundError(f"Distribution directory missing: {SOURCE_DIR}")
+    if _is_link_or_junction(SOURCE_DIR) or not SOURCE_DIR.is_dir():
+        raise RuntimeError(f"Distribution directory missing or is a prohibited symlink/junction: {SOURCE_DIR}")
 
-    dirty_status = _git_output(["status", "--porcelain", "--", "break-smith"])
-    working_tree_dirty = bool(dirty_status and dirty_status != "UNVERIFIED")
-    if working_tree_dirty and not allow_dirty:
-        raise RuntimeError(
-            "Refusing to package dirty working tree under break-smith/. "
-            f"Commit changes first or pass --allow-dirty.\n{dirty_status}"
-        )
+    status_ok, dirty_status = _git_output(["status", "--porcelain", "--", "break-smith"])
+    if not status_ok:
+        if not allow_dirty:
+            raise RuntimeError(
+                "Refusing to package when git status under break-smith/ cannot be verified (fail-closed)."
+            )
+        working_tree_dirty: bool | str = "UNVERIFIED"
+    else:
+        working_tree_dirty = bool(dirty_status)
+        if working_tree_dirty and not allow_dirty:
+            raise RuntimeError(
+                "Refusing to package dirty working tree under break-smith/. "
+                f"Commit changes first or pass --allow-dirty.\n{dirty_status}"
+            )
 
     source_root_resolved = SOURCE_DIR.resolve()
     discovered: list[str] = []
     for entry in SOURCE_DIR.rglob("*"):
         if "__pycache__" in entry.parts or entry.name.endswith(".pyc"):
             continue
-        if entry.is_symlink():
-            raise RuntimeError(f"Symlink prohibited inside break-smith/: {entry}")
+        if _is_link_or_junction(entry):
+            raise RuntimeError(f"Symlink or junction prohibited inside break-smith/: {entry}")
         if entry.is_file():
             resolved = entry.resolve()
             if not resolved.is_relative_to(source_root_resolved):
@@ -113,15 +131,19 @@ def build_package(*, allow_dirty: bool = False) -> dict:
     sha_file = DIST_DIR / f"{PACKAGE_NAME}.sha256"
     sha_file.write_text(f"{pkg_sha256}  {PACKAGE_NAME}\n", encoding="utf-8")
 
+    _ok_head, head_sha = _git_output(["rev-parse", "HEAD"])
+    _ok_branch, branch_name = _git_output(["rev-parse", "--abbrev-ref", "HEAD"])
+    _ok_tree, tree_sha = _git_output(["rev-parse", "HEAD:break-smith"])
+
     manifest = {
         "product": "Kirion Break Smith",
         "version": "1.0.0-rc.1",
         "package_file": PACKAGE_NAME,
         "package_bytes": len(pkg_bytes),
         "package_sha256": pkg_sha256,
-        "source_commit_sha": _git_output(["rev-parse", "HEAD"]),
-        "source_branch": _git_output(["rev-parse", "--abbrev-ref", "HEAD"]),
-        "break_smith_tree_sha": _git_output(["rev-parse", "HEAD:break-smith"]),
+        "source_commit_sha": head_sha,
+        "source_branch": branch_name,
+        "break_smith_tree_sha": tree_sha,
         "working_tree_dirty": working_tree_dirty,
         "file_count": len(file_entries),
         "files": file_entries,

@@ -29,12 +29,15 @@ import held_out_targets as hot  # noqa: E402
 
 
 def _git_sha() -> str:
-    res = subprocess.run(
-        ["git", "-C", str(REPO_ROOT), "rev-parse", "HEAD"],
-        capture_output=True,
-        text=True,
-        check=False,
-    )
+    try:
+        res = subprocess.run(
+            ["git", "-C", str(REPO_ROOT), "rev-parse", "HEAD"],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+    except OSError:
+        return "UNVERIFIED"
     sha = res.stdout.strip()
     if res.returncode == 0 and len(sha) == 40:
         return sha
@@ -255,7 +258,7 @@ def run_baseline() -> dict[str, Any]:
                 "target": target_name,
                 "has_seeded_defect": has_seeded,
                 "defect_reported": not passed,
-                "reproduction_complete": False,  # Unstructured notes lack exact cmd/env/reliability
+                "reproduction_complete": False if has_seeded else None,  # Unstructured notes lack exact cmd/env/reliability
                 "evidence_complete": False,      # Lacks SHA-pinned receipt & oracle separation
                 "unsupported_claim": False,
                 "note": note,
@@ -432,6 +435,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--target", help="Single held-out target slug for reproduction.")
     parser.add_argument("--output", help="Optional path to write JSON benchmark report.")
     args = parser.parse_args(argv)
+    if args.mode and not args.target:
+        parser.error("--mode requires --target")
 
     if args.target:
         mode = args.mode or "break-smith"

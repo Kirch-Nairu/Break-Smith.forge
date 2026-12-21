@@ -1,6 +1,8 @@
 # Roadmap
 
-The initial milestone is a design foundation. Nothing below is shipped merely because it appears here.
+> **Status Update:** Foundation, Standalone Skill, Artifact Validator, Package Qualification, and Deterministic Limited Evaluation milestones have been implemented in Release Candidate `1.0.0-rc.1` (see [docs/evidence/RELEASE_CANDIDATE_EVIDENCE.md](evidence/RELEASE_CANDIDATE_EVIDENCE.md)). Licensing, independent acceptance, live multi-model evaluation, and commercial distribution remain owner decisions.
+
+The initial milestone was a design foundation. Nothing below is released merely because it appears here.
 
 | Milestone | Deliverables | Completion evidence |
 |---|---|---|

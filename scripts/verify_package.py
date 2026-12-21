@@ -8,6 +8,7 @@ All safety and integrity checks use explicit RuntimeError gates (never strippabl
 from __future__ import annotations
 
 import hashlib
+import io
 import json
 from pathlib import Path, PurePosixPath
 import re
@@ -42,14 +43,14 @@ EXPECTED_ALLOWLIST = sorted(
 
 LINK_RE = re.compile(r"\[[^\]]+\]\(([^)#]+)(?:#[^)]+)?\)")
 FORBIDDEN_PATTERNS = (
-    re.compile(r"operation[-_]?forge", re.IGNORECASE),
-    re.compile(r"ciq[-_]?r1", re.IGNORECASE),
-    re.compile(r"pio[-_]?r1", re.IGNORECASE),
-    re.compile(r"\b(?:gho|ghp|ghu|ghs)_[A-Za-z0-9]{10,}\b"),
+    re.compile(r"operation[\s\-_]?forge", re.IGNORECASE),
+    re.compile(r"\bciq[\s\-_]?r1\b", re.IGNORECASE),
+    re.compile(r"\bpio[\s\-_]?r1\b", re.IGNORECASE),
+    re.compile(r"\b(?:gho|ghp|ghu|ghs|ghr)_[A-Za-z0-9]{10,}\b"),
     re.compile(r"\bgithub_pat_[A-Za-z0-9_]{10,}\b"),
     re.compile(r"\bAKIA[0-9A-Z]{16}\b"),
-    re.compile(r"BEGIN\s+(?:RSA\s+|EC\s+|OPENSSH\s+)?PRIVATE\s+KEY", re.IGNORECASE),
-    re.compile(r"(?:C:\\Users\\|/Users/|/home/)", re.IGNORECASE),
+    re.compile(r"BEGIN\s+(?:[A-Z0-9]+\s+)*PRIVATE\s+KEY", re.IGNORECASE),
+    re.compile(r"(?:[A-Za-z]:[/\\]Users[/\\]|/Users/|/home/)", re.IGNORECASE),
 )
 
 
@@ -59,12 +60,15 @@ def _require(condition: bool, message: str) -> None:
 
 
 def _git_tree_sha() -> str | None:
-    res = subprocess.run(
-        ["git", "-C", str(REPO_ROOT), "rev-parse", "HEAD:break-smith"],
-        capture_output=True,
-        text=True,
-        check=False,
-    )
+    try:
+        res = subprocess.run(
+            ["git", "-C", str(REPO_ROOT), "rev-parse", "HEAD:break-smith"],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+    except OSError:
+        return None
     sha = res.stdout.strip()
     return sha if res.returncode == 0 and len(sha) == 40 else None
 
@@ -77,14 +81,31 @@ def verify_package(zip_path: Path) -> dict:
 
     sha_file = zip_path.with_name(f"{zip_path.name}.sha256")
     _require(sha_file.is_file(), f"Checksum sidecar missing: {sha_file}")
-    recorded_sha = sha_file.read_text(encoding="utf-8").strip().split()[0]
+    sha_parts = sha_file.read_text(encoding="utf-8").strip().split()
+    _require(len(sha_parts) >= 1, f"Checksum sidecar is empty: {sha_file}")
+    if len(sha_parts) >= 2:
+        _require(sha_parts[1] == zip_path.name, f"Checksum sidecar filename mismatch: {sha_parts[1]} != {zip_path.name}")
+    recorded_sha = sha_parts[0]
     _require(actual_sha == recorded_sha, f"Checksum mismatch: {actual_sha} != {recorded_sha}")
 
     manifest_path = zip_path.parent / "package-manifest.json"
     _require(manifest_path.is_file(), f"Manifest missing: {manifest_path}")
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    _require(isinstance(manifest, dict), "Manifest root must be a JSON object")
     _require(actual_sha == manifest.get("package_sha256"), "Manifest package_sha256 mismatch")
-    _require(manifest.get("working_tree_dirty") is False, "Refusing package built from dirty working tree")
+    _require(manifest.get("package_bytes") == len(raw), "Manifest package_bytes mismatch")
+    _require(manifest.get("package_file") == zip_path.name, "Manifest package_file mismatch")
+    _require(manifest.get("working_tree_dirty") is False, "Refusing package built from dirty/unverified working tree")
+    _require(isinstance(manifest.get("source_commit_sha"), str) and bool(manifest["source_commit_sha"]), "Manifest missing source_commit_sha")
+    _require(isinstance(manifest.get("break_smith_tree_sha"), str) and bool(manifest["break_smith_tree_sha"]), "Manifest missing break_smith_tree_sha")
+
+    raw_files_list = manifest.get("files")
+    _require(isinstance(raw_files_list, list), "Manifest 'files' must be a list")
+    manifest_files: dict[str, dict] = {}
+    for entry in raw_files_list:
+        _require(isinstance(entry, dict) and isinstance(entry.get("path"), str), "Invalid manifest file entry")
+        _require(entry["path"] not in manifest_files, f"Duplicate path in manifest files list: {entry['path']}")
+        manifest_files[entry["path"]] = entry
 
     checks: list[dict] = []
 
@@ -95,21 +116,22 @@ def verify_package(zip_path: Path) -> dict:
     record("checksum_match", True, f"SHA-256 verified: {actual_sha}")
 
     git_tree_sha = _git_tree_sha()
-    if git_tree_sha is not None and manifest.get("break_smith_tree_sha"):
+    if git_tree_sha is not None:
         record(
             "git_tree_custody",
-            git_tree_sha == manifest["break_smith_tree_sha"],
+            manifest["break_smith_tree_sha"] == git_tree_sha,
             f"HEAD:break-smith ({git_tree_sha}) matches manifest break_smith_tree_sha",
         )
 
     with tempfile.TemporaryDirectory(prefix="break-smith-clean-verify-") as tmp:
         tmp_dir = Path(tmp)
         tmp_resolved = tmp_dir.resolve()
-        manifest_files = {entry["path"]: entry for entry in manifest.get("files", [])}
         seen_names: set[str] = set()
         total_uncompressed = 0
+        actual_extracted_total = 0
 
-        with zipfile.ZipFile(zip_path, "r") as zf:
+        # Open directly from the exact hashed in-memory bytes (eliminates ZIP TOCTOU)
+        with zipfile.ZipFile(io.BytesIO(raw), "r") as zf:
             infos = zf.infolist()
             for info in infos:
                 name = info.filename
@@ -149,6 +171,8 @@ def verify_package(zip_path: Path) -> dict:
                 with zf.open(info, "r") as src_stream:
                     data = src_stream.read(MAX_SINGLE_FILE_BYTES + 1)
                 _require(len(data) <= MAX_SINGLE_FILE_BYTES, f"Extracted bytes exceeded cap: {info.filename}")
+                actual_extracted_total += len(data)
+                _require(actual_extracted_total <= MAX_UNCOMPRESSED_TOTAL_BYTES, "Actual extracted bytes exceeded total cap")
                 expected_entry = manifest_files[info.filename]
                 _require(len(data) == expected_entry["bytes"], f"Byte count mismatch for {info.filename}")
                 actual_file_sha = hashlib.sha256(data).hexdigest()

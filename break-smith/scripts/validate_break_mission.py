@@ -198,8 +198,24 @@ def _parse_bounded_int(token: str) -> int:
     return int(token)
 
 
+def _reject_surrogates_in_object(obj: Any) -> None:
+    """Reject unpaired UTF-16 surrogates anywhere inside decoded JSON keys or strings."""
+    if isinstance(obj, str):
+        try:
+            obj.encode("utf-8")
+        except UnicodeEncodeError as exc:
+            raise MissionLoadError(f"Malformed JSON: unpaired UTF-16 surrogate prohibited: {exc}") from exc
+    elif isinstance(obj, list):
+        for item in obj:
+            _reject_surrogates_in_object(item)
+    elif isinstance(obj, dict):
+        for k, v in obj.items():
+            _reject_surrogates_in_object(k)
+            _reject_surrogates_in_object(v)
+
+
 def load_mission_json(raw_bytes: bytes) -> dict[str, Any]:
-    """Parse raw UTF-8 bytes strictly, rejecting oversized payloads, deep nesting, and duplicate keys."""
+    """Parse raw UTF-8 bytes strictly, rejecting oversized payloads, deep nesting, surrogates, and duplicate keys."""
     if len(raw_bytes) > MAX_INPUT_BYTES:
         raise MissionLoadError(
             f"Input exceeds maximum allowed size of {MAX_INPUT_BYTES} bytes "
@@ -229,6 +245,7 @@ def load_mission_json(raw_bytes: bytes) -> dict[str, Any]:
 
     if not isinstance(parsed, dict):
         raise MissionLoadError("Top-level Break Mission artifact must be a JSON object.")
+    _reject_surrogates_in_object(parsed)
     return parsed
 
 
@@ -237,22 +254,25 @@ def _is_int(value: Any) -> bool:
 
 
 def _has_prohibited_unicode_controls(value: str) -> bool:
-    """Reject all Unicode Cc (except standard tab/newline/CR) and Cf (zero-width/BiDi) chars."""
+    """Reject Unicode Cc (except tab/LF/CR), Cf (zero-width/BiDi), Cs (surrogates), and Zl/Zp separators."""
     for ch in value:
         if ch in ("\t", "\n", "\r"):
             continue
         cat = unicodedata.category(ch)
-        if cat in ("Cc", "Cf"):
+        if cat in ("Cc", "Cf", "Cs", "Zl", "Zp"):
             return True
     return False
 
 
 def _strip_invisible_and_controls(value: str) -> str:
-    return "".join(
-        " " if ch in ("\t", "\n", "\r") else ch
-        for ch in value
-        if unicodedata.category(ch) not in ("Cc", "Cf")
-    )
+    """Replace whitespace separators with spaces and strip prohibited control/invisible/surrogate chars."""
+    out: list[str] = []
+    for ch in value:
+        if ch in ("\t", "\n", "\r", "\u2028", "\u2029"):
+            out.append(" ")
+        elif unicodedata.category(ch) not in ("Cc", "Cf", "Cs", "Zl", "Zp"):
+            out.append(ch)
+    return "".join(out)
 
 
 def _is_non_empty_str(value: Any) -> bool:
@@ -271,14 +291,13 @@ def _normalize_for_policy_scan(value: str) -> str:
 
 def _is_unverified_placeholder(value: str) -> bool:
     normalized = unicodedata.normalize("NFKC", value).strip()
-    upper = normalized.upper()
-    if upper in UNVERIFIED_AUTHORITY_TOKENS:
+    upper = normalized.lstrip("([{<\"'-\u2013\u2014:* \t").upper()
+    if upper.rstrip(")]}>\"'.!?:; \t") in UNVERIFIED_AUTHORITY_TOKENS:
         return True
-    # Strip trailing/wrapping punctuation or parenthetical notes (e.g. "UNVERIFIED.", "NONE (pending)")
     token_match = re.match(r"\A([A-Za-z/]+)", upper)
     if token_match and token_match.group(1) in UNVERIFIED_AUTHORITY_TOKENS:
         remainder = upper[token_match.end():].strip()
-        if not remainder or remainder[0] in ".!?:;-([":
+        if not remainder or remainder[0] in ".!?:;-([)]}>\"'":
             return True
     return False
 
@@ -320,7 +339,7 @@ def _is_safe_relative_path(value: str) -> bool:
                 return False
             if seg != seg.strip() or seg.endswith("."):
                 return False
-            stem = seg.split(".", 1)[0].upper()
+            stem = seg.split(".", 1)[0].rstrip(" ").upper()
             if stem in WINDOWS_RESERVED_DEVICES:
                 return False
     return True

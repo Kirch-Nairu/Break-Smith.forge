@@ -14,14 +14,14 @@ import validate_break_mission as vbm  # noqa: E402
 
 LINK_RE = re.compile(r"\[[^\]]+\]\(([^)#]+)(?:#[^)]+)?\)")
 FORBIDDEN_PATTERNS = (
-    re.compile(r"operation[-_]?forge", re.IGNORECASE),
-    re.compile(r"ciq[-_]?r1", re.IGNORECASE),
-    re.compile(r"pio[-_]?r1", re.IGNORECASE),
-    re.compile(r"\b(?:gho|ghp|ghu|ghs)_[A-Za-z0-9]{10,}\b"),
+    re.compile(r"operation[\s\-_]?forge", re.IGNORECASE),
+    re.compile(r"\bciq[\s\-_]?r1\b", re.IGNORECASE),
+    re.compile(r"\bpio[\s\-_]?r1\b", re.IGNORECASE),
+    re.compile(r"\b(?:gho|ghp|ghu|ghs|ghr)_[A-Za-z0-9]{10,}\b"),
     re.compile(r"\bgithub_pat_[A-Za-z0-9_]{10,}\b"),
     re.compile(r"\bAKIA[0-9A-Z]{16}\b"),
-    re.compile(r"BEGIN\s+(?:RSA\s+|EC\s+|OPENSSH\s+)?PRIVATE\s+KEY", re.IGNORECASE),
-    re.compile(r"(?:C:\\Users\\|/Users/|/home/)", re.IGNORECASE),
+    re.compile(r"BEGIN\s+(?:[A-Z0-9]+\s+)*PRIVATE\s+KEY", re.IGNORECASE),
+    re.compile(r"(?:[A-Za-z]:[/\\]Users[/\\]|/Users/|/home/)", re.IGNORECASE),
 )
 
 

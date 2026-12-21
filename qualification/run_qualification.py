@@ -31,12 +31,15 @@ import malformed_artifacts as ma  # noqa: E402
 
 
 def _current_git_sha() -> str:
-    res = subprocess.run(
-        ["git", "-C", str(REPO_ROOT), "rev-parse", "HEAD"],
-        capture_output=True,
-        text=True,
-        check=False,
-    )
+    try:
+        res = subprocess.run(
+            ["git", "-C", str(REPO_ROOT), "rev-parse", "HEAD"],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+    except OSError:
+        return "UNVERIFIED"
     sha = res.stdout.strip()
     if res.returncode == 0 and len(sha) == 40:
         return sha
@@ -96,17 +99,26 @@ def _probe_state_transition(cls: type) -> tuple[bool, str]:
 
 def _probe_concurrency_lost_update(cls: type) -> tuple[bool, str]:
     agg = cls()
-    # Clean implementation acquires lock before on_read; buggy enters simultaneously
-    is_buggy = cls is ct.BuggyCounterAggregator
-    barrier = threading.Barrier(2) if is_buggy else None
+    # Target-blind concurrency probe: both threads start simultaneously and attempt
+    # to rendezvous inside the read-modify-write window; mutual exclusion serializes
+    # clean implementations (timing out the overlap barrier cleanly) while unsynchronized
+    # buggy implementations overlap deterministically and lose an update.
+    start_barrier = threading.Barrier(2)
+    overlap_barrier = threading.Barrier(2)
     errors: list[str] = []
     outcomes: list[int] = []
     lock = threading.Lock()
 
+    def overlap_hook() -> None:
+        try:
+            overlap_barrier.wait(timeout=0.08)
+        except threading.BrokenBarrierError:
+            pass
+
     def worker() -> None:
         try:
-            hook = (lambda: barrier.wait(timeout=2.0)) if barrier is not None else None
-            val = agg.increment(1, on_read=hook)
+            start_barrier.wait(timeout=2.0)
+            val = agg.increment(1, on_read=overlap_hook)
             with lock:
                 outcomes.append(val)
         except Exception as exc:
@@ -129,16 +141,22 @@ def _probe_concurrency_lost_update(cls: type) -> tuple[bool, str]:
 
 def _probe_race_condition(cls: type) -> tuple[bool, str]:
     reserver = cls(available=1)
-    is_buggy = cls is ct.BuggyInventoryReserver
-    barrier = threading.Barrier(2) if is_buggy else None
+    start_barrier = threading.Barrier(2)
+    overlap_barrier = threading.Barrier(2)
     outcomes: list[bool] = []
     errors: list[str] = []
     lock = threading.Lock()
 
+    def overlap_hook() -> None:
+        try:
+            overlap_barrier.wait(timeout=0.08)
+        except threading.BrokenBarrierError:
+            pass
+
     def worker(holder: str) -> None:
         try:
-            hook = (lambda: barrier.wait(timeout=2.0)) if barrier is not None else None
-            res = reserver.reserve(holder, 1, on_check=hook)
+            start_barrier.wait(timeout=2.0)
+            res = reserver.reserve(holder, 1, on_check=overlap_hook)
             with lock:
                 outcomes.append(res)
         except Exception as exc:
@@ -189,6 +207,12 @@ def _probe_duplicate_processing(cls: type) -> tuple[bool, str]:
 
 
 def _probe_partial_transaction(cls: type) -> tuple[bool, str]:
+    # Positive check: healthy transfer updates both sides while conserving total
+    healthy_coord = cls({"alice": Decimal("100.00"), "bob": Decimal("50.00")})
+    healthy_coord.transfer("alice", "bob", Decimal("20.00"), lambda _d, _a: None)
+    if healthy_coord.balances["alice"] != Decimal("80.00") or healthy_coord.balances["bob"] != Decimal("70.00"):
+        return False, f"Healthy transfer did not commit cleanly: {healthy_coord.balances}"
+
     coord = cls({"alice": Decimal("100.00"), "bob": Decimal("50.00")})
 
     def failing_credit(_dest: str, _amt: Decimal) -> None:
@@ -241,7 +265,9 @@ def _probe_dependency_recovery(cls: type) -> tuple[bool, str]:
         pass
     try:
         ack = client.send("job-2", flaky_transport)
-        return True, f"Recovered cleanly after timeout: second call returned {ack}, lock={client.in_flight_lock}"
+        if ack == "ack:job-2" and not client.in_flight_lock:
+            return True, f"Recovered cleanly after timeout: second call returned {ack}, lock={client.in_flight_lock}"
+        return False, f"Unexpected recovery state: ack={ack!r}, lock={client.in_flight_lock}"
     except RuntimeError as exc:
         return False, f"Recovery failed due to stuck lock: {exc}; lock={client.in_flight_lock}"
 
