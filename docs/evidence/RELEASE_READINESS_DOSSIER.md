@@ -3,11 +3,11 @@
 - **Repository:** `Kirch-Nairu/Break-Smith.forge` (public; visibility untouched)
 - **Pull Request:** `#2` (`KIRCH-BREAK-SMITH-R1-COMMERCIALIZATION` → `main`, **OPEN / UNMERGED**) — https://github.com/Kirch-Nairu/Break-Smith.forge/pull/2
 - **Foundation Base Commit:** `91d01669eb4f29d6c763cdf98fab75fa84682eb7` (`KIRCH-BREAK-SMITH-FOUNDATION`, PR #1 DRAFT — verified ancestor of PR #2)
-- **Prior Frozen Parent:** `db8d48ee2d55a4f7cb4f5994b3caf776456e161e`
-- **Packaged Source Commit SHA:** `c89c292ecdc4aa166b9b1e9b794319dcdd9b55de`
-- **Distribution Tree SHA (`HEAD:break-smith`):** `3c6a6c1c731e25047eed85d13c035de61b5b9981`
+- **Prior Pre-License Parent:** `5ec47b8e0b0a6e2ce501fcd1103d662ac1ee4052`
+- **Licensed Source Commit SHA:** `a234392c12c2127c99784927f1fafed9686aca41`
+- **Distribution Tree SHA (`HEAD:break-smith`):** `716e640224eeb0c2b13c03c920a2f3b76f7a8fb0`
 - **Governance Mode:** `GLOBAL_SUPERVISED` / `L1_SUPERVISED` | OperationForge Pin `86238cd6eb86aafa9477535014fab3e46a5573c7`
-- **Overall Release-Readiness Disposition:** **`RELEASE CANDIDATE WITH LIMITATIONS`** *(cross-platform CI 7/7 green across Windows & Linux on Python 3.11–3.13 with bit-for-bit reproducible ZIP; awaiting Engineer license approval, final independent acceptance, visibility decision, and Agensi publication)*
+- **Overall Release-Readiness Disposition:** **`WRITER-VERIFIED COMMERCIAL CANDIDATE — READY FOR KIRION-NOX INDEPENDENT ACCEPTANCE`** *(Engineer-approved commercial EULA activated in `break-smith/LICENSE.txt`, final ZIP rebuilt & verified across Windows/Linux Python 3.11–3.13 CI; awaiting Kirion-Nox independent acceptance, Engineer PR #2 merge, visibility decision, and manual Agensi publication)*
 
 ---
 
@@ -36,9 +36,9 @@
 
 ## 3. Agensi Package Compatibility & Reproducible Checksum
 
-- **ZIP Package:** `dist/kirion-break-smith-1.0.0-rc.1.zip` (`41,600` bytes, `12` allowlisted files under `break-smith/`)
+- **ZIP Package:** `dist/kirion-break-smith-1.0.0-rc.1.zip` (`45,082` bytes, `12` allowlisted files under `break-smith/`)
 - **Bit-for-Bit Reproducible SHA-256 (Windows + Linux × Python 3.11/3.12/3.13):**
-  `c037390449b9564212a0af19f9abf8367e43ac818591ace1b30aeda0e224129a`
+  `30034c6f89c4561997d4aa2ed2c242577b477a9a1b1131000da1adc56175252a`
 - **Manifest & Sidecar:** `dist/package-manifest.json` (`working_tree_dirty: false`) · `dist/kirion-break-smith-1.0.0-rc.1.zip.sha256`
 - **Clean Isolated Verification (`python -O scripts/verify_package.py`):** **`11 / 11` PASSED** on all 6 OS × Python legs and locally.
 
@@ -46,9 +46,7 @@
 
 ## 4. Commercial Licensing, Positioning & Visual Assets
 
-- **Final Proposed Proprietary Commercial License (Zero Placeholders — Pending Owner Approval, Unactivated):** [commercial/PROPOSED_COMMERCIAL_LICENSE.md](../../commercial/PROPOSED_COMMERCIAL_LICENSE.md)
-  - Verified against publicly indexed Agensi (`agensi.io`) seller & customer terms: licensed usage right vs. retained creator IP ownership, anti-copy/anti-redistribution alignment, inference-use vs. prohibited AI-training separation, keyless delivery compatibility, \$24.99 one-time Individual Seat license, Governing Law resolved (`Republic of the Philippines`).
-  - `break-smith/LICENSE.txt` remains unactivated (`Pending Owner Selection`) until Engineer Kirch explicitly approves.
+- **Approved & Activated Proprietary Commercial License:** Installed verbatim (plain text) in `break-smith/LICENSE.txt` (`8,582` bytes, SHA-256 `b66d3c02aac639754d474b3f28043098958b835aea88ae4d9eb4e1eeeda32f23`) and synchronized in `break-smith/SKILL.md` (`license: Proprietary — Kirion Break Smith Commercial EULA (see LICENSE.txt)`) and [commercial/PROPOSED_COMMERCIAL_LICENSE.md](../../commercial/PROPOSED_COMMERCIAL_LICENSE.md), incorporating all three Engineer legal clarifications (Ownership of Licensee Outputs, Authorized Third-Party Processing, Preservation of Mandatory Rights).
 - **Licensing Provenance Audit:** [docs/evidence/LICENSING_PROVENANCE_AUDIT.md](LICENSING_PROVENANCE_AUDIT.md) (`break-smith/` = 100% original code/prose, Python 3.11+ stdlib only, zero third-party packages/copyleft).
 - **Agensi Marketplace Listing (Proposed \$24.99 One-Time, Leading with "Break your software before production does."):** [commercial/AGENSI_LISTING.md](../../commercial/AGENSI_LISTING.md)
 - **Preserved Visual Identity Assets (`commercial/assets/`, zero defects found):**
@@ -67,8 +65,7 @@
 3. **Guidance vs. OS Enforcement:** Standalone `SKILL.md` and `validate_break_mission.py` cannot enforce host OS sandboxing or independently prove external test execution.
 4. **Storefront PNG Font Provenance:** Storefront PNGs (outside buyer ZIP) were rendered on Windows using Microsoft Consolas via Pillow; zero font files are redistributed (optional OFL-font re-render available if desired).
 
-### Owner-Only Release Blockers
-1. **B1 — License Approval & Post-Approval Archive Rebuild:** Approve [commercial/PROPOSED_COMMERCIAL_LICENSE.md](../../commercial/PROPOSED_COMMERCIAL_LICENSE.md) → install into `break-smith/LICENSE.txt` & update `break-smith/SKILL.md` → rebuild ZIP & verify CI reproducibility with new post-license SHA-256.
-2. **B2 — Independent Acceptance & PR #2 Merge:** Complete independent acceptance via [INDEPENDENT_REVIEW_HANDOFF.md](INDEPENDENT_REVIEW_HANDOFF.md) and merge PR #2 (which already incorporates foundation PR #1 commit `91d01669`; do not merge PR #1 separately).
-3. **B3 — Repository Visibility Strategy:** Decide public vs. private visibility for `Kirch-Nairu/Break-Smith.forge` prior to paid Agensi sales.
-4. **B4 — Agensi Storefront Publication:** Confirm live Agensi seller dashboard agreement and manually publish at **\$24.99 one-time**.
+### Remaining Owner-Only Actions (Zero Technical Blockers)
+1. **Kirion-Nox Independent Acceptance & PR #2 Merge:** Complete independent acceptance via [INDEPENDENT_REVIEW_HANDOFF.md](INDEPENDENT_REVIEW_HANDOFF.md) and merge PR #2 (which already incorporates foundation PR #1 commit `91d01669`; do not merge PR #1 separately).
+2. **Repository Visibility Strategy:** Decide public vs. private visibility for `Kirch-Nairu/Break-Smith.forge` prior to paid Agensi sales.
+3. **Agensi Storefront Publication:** Confirm live Agensi seller dashboard agreement and manually publish `dist/kirion-break-smith-1.0.0-rc.1.zip` (`30034c6f...`) at **\$24.99 one-time**.

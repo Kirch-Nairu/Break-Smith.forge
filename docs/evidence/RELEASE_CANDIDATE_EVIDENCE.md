@@ -7,9 +7,9 @@
 - **Repository:** `Kirch-Nairu/Break-Smith.forge`
 - **Implementation Branch:** `KIRCH-BREAK-SMITH-R1-COMMERCIALIZATION`
 - **Foundation Base Commit:** `91d01669eb4f29d6c763cdf98fab75fa84682eb7` (`KIRCH-BREAK-SMITH-FOUNDATION`, PR #1 DRAFT untouched)
-- **Frozen Source Commit Used for Packaging:** `c89c292ecdc4aa166b9b1e9b794319dcdd9b55de` (`ZipInfo.create_system=3` + LF normalization)
-- **Distribution Tree SHA (`HEAD:break-smith`):** `3c6a6c1c731e25047eed85d13c035de61b5b9981`
-- **Note on Source vs. Wrapper Commit:** Generated `dist/package-manifest.json` records `c89c292ecdc4aa166b9b1e9b794319dcdd9b55de` (`break_smith_tree_sha = 3c6a6c1c731e25047eed85d13c035de61b5b9981`), unchanged from `dc8345fcd4c50407e027ebb7188e87cb24062545`. Cross-platform GitHub Actions CI verified bit-for-bit ZIP parity (`c037390449b9564212a0af19f9abf8367e43ac818591ace1b30aeda0e224129a`) across Windows & Linux on Python 3.11, 3.12, and 3.13.
+- **Frozen Source Commit Used for Packaging:** `a234392c12c2127c99784927f1fafed9686aca41` (approved commercial EULA activated in `break-smith/LICENSE.txt`)
+- **Distribution Tree SHA (`HEAD:break-smith`):** `716e640224eeb0c2b13c03c920a2f3b76f7a8fb0`
+- **Note on Source vs. Wrapper Commit:** Generated `dist/package-manifest.json` records `a234392c12c2127c99784927f1fafed9686aca41` (`break_smith_tree_sha = 716e640224eeb0c2b13c03c920a2f3b76f7a8fb0`), and the final freeze commit leaves `HEAD:break-smith` byte-for-byte identical.
 - **Environment:** Python `3.13.5` on `Windows-11-10.0.26300-SP0`, Git `2.55.0.windows.3`
 - **Authenticated GitHub Actor:** `Kirch-Nairu` (`viewerPermission: ADMIN`)
 
@@ -76,13 +76,16 @@
 - **Initial CI Run (`50968491805`):** All 6 OS × Python matrix legs (`ubuntu-latest`/`windows-latest` × `3.11`/`3.12`/`3.13`) PASSED; `Cross-Platform Archive Reproducibility Gate` caught a 1-byte ZIP header mismatch (`ZipInfo.create_system = 0` on Windows vs. `3` on Linux).
 - **Remediation (`c89c292` → `5864279`):** Pinned `zinfo.create_system = 3` in `scripts/build_package.py` alongside LF normalization (`.gitattributes` + CRLF→LF), rebuilt `dist/`, and re-ran CI (`50968763591`): **7 / 7 jobs PASSED** with bit-for-bit ZIP SHA-256 `c037390449b9564212a0af19f9abf8367e43ac818591ace1b30aeda0e224129a` across all 6 legs and committed `dist/`.
 
+### Pass 6 — Commercial EULA Activation & Final Licensed Package (`a234392c`)
+- Installed the Engineer-approved Kirion Break Smith Commercial EULA (incorporating all 3 verbatim amendments) into `break-smith/LICENSE.txt`, updated `break-smith/SKILL.md` (`license: Proprietary — Kirion Break Smith Commercial EULA (see LICENSE.txt)`) and synchronized metadata (`break-smith/README.md`, `SECURITY.md`, `README.md`, `commercial/AGENSI_LISTING.md`, `commercial/PROPOSED_COMMERCIAL_LICENSE.md`, `docs/evidence/LICENSING_PROVENANCE_AUDIT.md`).
+- Rebuilt final commercial ZIP (`45,082` bytes, SHA-256 `30034c6f89c4561997d4aa2ed2c242577b477a9a1b1131000da1adc56175252a`), re-executed `34/34` unit tests (`python` & `python -O`), `13/13` qualification (`QUAL_EXIT=0`), `N=8` benchmark (`BENCH_EXIT=0`), and `11/11` `python -O scripts/verify_package.py` checks.
+
 ## 5. Commercial Package Receipt
 
 - **Package Path:** `dist/kirion-break-smith-1.0.0-rc.1.zip`
-- **Size:** `41,600` bytes (`12` allowlisted files under `break-smith/`)
-- **SHA-256 (Cross-Platform Reproducible):** `c037390449b9564212a0af19f9abf8367e43ac818591ace1b30aeda0e224129a`
+- **Size:** `45,082` bytes (`12` allowlisted files under `break-smith/`)
+- **SHA-256 (Cross-Platform Reproducible):** `30034c6f89c4561997d4aa2ed2c242577b477a9a1b1131000da1adc56175252a`
 - **Sidecar Checksum:** `dist/kirion-break-smith-1.0.0-rc.1.zip.sha256`
 - **Manifest:** `dist/package-manifest.json`
-- **Source Commit SHA:** `c89c292ecdc4aa166b9b1e9b794319dcdd9b55de`
-- **Distribution Tree SHA:** `3c6a6c1c731e25047eed85d13c035de61b5b9981`
-- **Verified Green CI Run:** https://github.com/Kirch-Nairu/Break-Smith.forge/actions/runs/50968763591
+- **Source Commit SHA:** `a234392c12c2127c99784927f1fafed9686aca41`
+- **Distribution Tree SHA:** `716e640224eeb0c2b13c03c920a2f3b76f7a8fb0`

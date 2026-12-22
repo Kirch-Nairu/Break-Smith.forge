@@ -2,28 +2,28 @@
   "product": "Kirion Break Smith",
   "version": "1.0.0-rc.1",
   "package_file": "kirion-break-smith-1.0.0-rc.1.zip",
-  "package_bytes": 41600,
-  "package_sha256": "c037390449b9564212a0af19f9abf8367e43ac818591ace1b30aeda0e224129a",
-  "source_commit_sha": "c89c292ecdc4aa166b9b1e9b794319dcdd9b55de",
+  "package_bytes": 45082,
+  "package_sha256": "30034c6f89c4561997d4aa2ed2c242577b477a9a1b1131000da1adc56175252a",
+  "source_commit_sha": "a234392c12c2127c99784927f1fafed9686aca41",
   "source_branch": "KIRCH-BREAK-SMITH-R1-COMMERCIALIZATION",
-  "break_smith_tree_sha": "3c6a6c1c731e25047eed85d13c035de61b5b9981",
+  "break_smith_tree_sha": "716e640224eeb0c2b13c03c920a2f3b76f7a8fb0",
   "working_tree_dirty": false,
   "file_count": 12,
   "files": [
     {
       "path": "break-smith/LICENSE.txt",
-      "bytes": 587,
-      "sha256": "9255e50e90c4ee0d03b206e1396749e90164972f3ff7329b8119c9ed9db67ea4"
+      "bytes": 8582,
+      "sha256": "b66d3c02aac639754d474b3f28043098958b835aea88ae4d9eb4e1eeeda32f23"
     },
     {
       "path": "break-smith/README.md",
-      "bytes": 5732,
-      "sha256": "cc53b87ddc8288fe7b2efec6fab207f2c6604398b8ddc55ff3bc891028a0573f"
+      "bytes": 5739,
+      "sha256": "56bb117122365f5f2de92555a8bf8e5d7a05c394a40374f63629a7129f46384e"
     },
     {
       "path": "break-smith/SKILL.md",
-      "bytes": 12368,
-      "sha256": "045c4f01bc40f57f80520c3a23a9f858aaadbd6d4f7399d55dfbb56689dead73"
+      "bytes": 12339,
+      "sha256": "1c165bd9d90d9244631da418705c707dbb1fdf8eb1478019f8c82b9e278cca4b"
     },
     {
       "path": "break-smith/examples/sample-break-mission.json",
