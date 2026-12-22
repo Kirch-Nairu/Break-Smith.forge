@@ -1,0 +1,91 @@
+{
+  "schema_version": "1.0",
+  "mission_id": "planning-only-unverified-source-sample",
+  "mission_mode": "PLANNING_ONLY",
+  "evidence_trust_level": "STRUCTURAL_ONLY",
+  "target": {
+    "repository": "example-org/billing-settlement-service",
+    "revision": "UNVERIFIED",
+    "behavioral_contract": "Settlement batch execution must not commit partial debit/credit pairs if the downstream ledger endpoint times out.",
+    "affected_components": [
+      "src/settlement_worker.py"
+    ],
+    "environment_classification": "UNKNOWN",
+    "authorized_scope": {
+      "authority_reference": "Draft design brief without pinned commit SHA or isolated test workspace",
+      "permitted_paths": [
+        "src/settlement_worker.py"
+      ],
+      "permitted_operations": [
+        "Static planning only; produce bounded adversarial test specifications without execution"
+      ],
+      "prohibited_operations": [
+        "Execute any probe before commit SHA and isolated fixture are verified",
+        "Target production or external billing endpoints"
+      ],
+      "fixture_isolation_declared": false,
+      "fixture_isolation_evidence": "No isolated local fixture or disposable database has been provisioned yet.",
+      "max_cases": 5,
+      "max_duration_seconds": 30
+    }
+  },
+  "hypotheses": [
+    {
+      "hypothesis_id": "H-TX-01",
+      "failure_family": "TRANSACTION_INTEGRITY",
+      "source_reference": "src/settlement_worker.py:SettlementWorker.commit_pair",
+      "invariant": "A settlement debit and credit either both persist or both roll back when the downstream ledger raises a timeout.",
+      "assumption_inverted": "Downstream ledger writes always complete before local debit state is finalized.",
+      "mechanism": "Local debit commits before remote credit call times out, leaving an unbalanced partial transfer.",
+      "rationale": "Partial settlement breaks accounting conservation and requires manual reconciliation.",
+      "priority": "CRITICAL",
+      "confidence": "MEDIUM",
+      "is_confirmed_defect": false
+    }
+  ],
+  "test_cases": [
+    {
+      "test_case_id": "TC-TX-01",
+      "hypothesis_id": "H-TX-01",
+      "target_behavior": "Rollback behavior when downstream ledger client raises TimeoutError mid-transfer.",
+      "preconditions": [
+        "Exact 40-character commit SHA pinned by owner.",
+        "Disposable local fixture with deterministic stubbed ledger client."
+      ],
+      "stimulus": "Configure stubbed ledger client to raise TimeoutError on credit_account while debiting 25.00 from source account.",
+      "execution_procedure": [
+        "Provision disposable local accounts (alice=100.00, bob=50.00).",
+        "Inject TimeoutError on downstream credit call.",
+        "Invoke commit_pair('alice', 'bob', Decimal('25.00')).",
+        "Inspect both balances and verify total equals 150.00 with alice=100.00."
+      ],
+      "expected_result": "Controlled failure raised; alice remains 100.00 and bob remains 50.00.",
+      "failure_condition": "alice drops to 75.00 while bob remains 50.00, breaking balance conservation.",
+      "evidence_requirements": [
+        "Sanitized exception output and pre/post account balance snapshot from disposable fixture."
+      ],
+      "safety_boundaries": [
+        "Do NOT execute until repository revision is pinned and isolated local stub is verified.",
+        "Never connect to live billing or third-party payment APIs."
+      ],
+      "cleanup_requirements": [
+        "Destroy disposable fixture state immediately after test."
+      ],
+      "time_limit_seconds": 15,
+      "execution_state": "PLANNED",
+      "result": "NOT_RUN"
+    }
+  ],
+  "findings": [],
+  "handoff": {
+    "auto_mutation_performed": false,
+    "independent_review_required": true,
+    "disposition": "PLANNING_ONLY",
+    "remediation_tasks": [],
+    "limitations": [
+      "Source revision is UNVERIFIED and fixture isolation is not established; zero tests were executed.",
+      "Planning-only artifact conveys zero execution authority."
+    ],
+    "next_owner_action": "Pin an exact 40-character commit SHA and provision an isolated local fixture before authorizing execution of TC-TX-01."
+  }
+}

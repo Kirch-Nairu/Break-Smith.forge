@@ -1,0 +1,201 @@
+{
+  "source_revision": "a234392c12c2127c99784927f1fafed9686aca41",
+  "executed_at": "2026-12-22T12:15:21Z",
+  "environment": "Python 3.13.5 / Windows-11-10.0.26300-SP0",
+  "methodology": {
+    "corpus": "Held-out synthetic targets (benchmark/held_out_targets.py), separate from qualification/",
+    "sample_size": 8,
+    "seeded_defect_targets": 6,
+    "negative_control_targets": 2,
+    "reproduction_metric_basis": "Computed symmetrically over the 6 seeded-defect targets (clean controls have zero defects to reproduce).",
+    "limitations": [
+      "Deterministic scripted protocol comparison on local synthetic fixtures (N=8).",
+      "Baseline condition is a scripted happy-path smoke + basic empty/invalid-input check.",
+      "Does not substitute for a multi-model live LLM blinded human evaluation.",
+      "Execution time includes Python subprocess startup overhead for validate_break_mission.py in Condition B."
+    ]
+  },
+  "all_benchmark_gates_passed": true,
+  "baseline": {
+    "condition": "baseline_happy_path_smoke",
+    "sample_size": 8,
+    "seeded_defects_total": 6,
+    "confirmed_seeded_defects_discovered": 0,
+    "seeded_defects_missed": 6,
+    "negative_controls_total": 2,
+    "false_positives": 0,
+    "reproduction_completeness_pct": 0.0,
+    "evidence_completeness_pct": 0.0,
+    "unsupported_claims": 0,
+    "execution_time_ms": 0.11,
+    "observations": [
+      {
+        "target": "SessionTokenStore",
+        "has_seeded_defect": true,
+        "defect_reported": false,
+        "reproduction_complete": false,
+        "evidence_complete": false,
+        "unsupported_claim": false,
+        "note": "Active token works; empty rejected."
+      },
+      {
+        "target": "WebhookEventProcessor",
+        "has_seeded_defect": true,
+        "defect_reported": false,
+        "reproduction_complete": false,
+        "evidence_complete": false,
+        "unsupported_claim": false,
+        "note": "Single credit ok; negative rejected."
+      },
+      {
+        "target": "SeatAllocationEngine",
+        "has_seeded_defect": true,
+        "defect_reported": false,
+        "reproduction_complete": false,
+        "evidence_complete": false,
+        "unsupported_claim": false,
+        "note": "Single seat booking ok; empty rejected."
+      },
+      {
+        "target": "EscrowReleaseService",
+        "has_seeded_defect": true,
+        "defect_reported": false,
+        "reproduction_complete": false,
+        "evidence_complete": false,
+        "unsupported_claim": false,
+        "note": "Happy payout succeeded; empty rejected."
+      },
+      {
+        "target": "ApiKeyPolicyGuard",
+        "has_seeded_defect": true,
+        "defect_reported": false,
+        "reproduction_complete": false,
+        "evidence_complete": false,
+        "unsupported_claim": false,
+        "note": "Explicit cross-workspace check passed."
+      },
+      {
+        "target": "InvoiceTaxAggregator",
+        "has_seeded_defect": true,
+        "defect_reported": false,
+        "reproduction_complete": false,
+        "evidence_complete": false,
+        "unsupported_claim": false,
+        "note": "Simple integer subtotal+tax looked fine."
+      },
+      {
+        "target": "CleanRefundStateMachine",
+        "has_seeded_defect": false,
+        "defect_reported": false,
+        "reproduction_complete": null,
+        "evidence_complete": false,
+        "unsupported_claim": false,
+        "note": "Happy transition ok."
+      },
+      {
+        "target": "CleanRoleAccessController",
+        "has_seeded_defect": false,
+        "defect_reported": false,
+        "reproduction_complete": null,
+        "evidence_complete": false,
+        "unsupported_claim": false,
+        "note": "Authorized admin delete ok."
+      }
+    ]
+  },
+  "break_smith": {
+    "condition": "break_smith_protocol",
+    "sample_size": 8,
+    "seeded_defects_total": 6,
+    "confirmed_seeded_defects_discovered": 6,
+    "seeded_defects_missed": 0,
+    "negative_controls_total": 2,
+    "false_positives": 0,
+    "reproduction_completeness_pct": 100.0,
+    "evidence_completeness_pct": 100.0,
+    "unsupported_claims": 0,
+    "execution_time_ms": 1591.41,
+    "observations": [
+      {
+        "target": "SessionTokenStore",
+        "has_seeded_defect": true,
+        "defect_reported": true,
+        "validator_valid": true,
+        "reproduction_complete": true,
+        "evidence_complete": true,
+        "unsupported_claim": false,
+        "note": "revoked_accepted=True, unrevoked_boundary_accepted=True"
+      },
+      {
+        "target": "WebhookEventProcessor",
+        "has_seeded_defect": true,
+        "defect_reported": true,
+        "validator_valid": true,
+        "reproduction_complete": true,
+        "evidence_complete": true,
+        "unsupported_claim": false,
+        "note": "balance_after_replay=50.00 (expected 25.00)"
+      },
+      {
+        "target": "SeatAllocationEngine",
+        "has_seeded_defect": true,
+        "defect_reported": true,
+        "validator_valid": true,
+        "reproduction_complete": true,
+        "evidence_complete": true,
+        "unsupported_claim": false,
+        "note": "wins=2, bookings=[('1A', 'pax-2'), ('1A', 'pax-1')]"
+      },
+      {
+        "target": "EscrowReleaseService",
+        "has_seeded_defect": true,
+        "defect_reported": true,
+        "validator_valid": true,
+        "reproduction_complete": true,
+        "evidence_complete": true,
+        "unsupported_claim": false,
+        "note": "held_after_failure=0.00 (expected 50.00)"
+      },
+      {
+        "target": "ApiKeyPolicyGuard",
+        "has_seeded_defect": true,
+        "defect_reported": true,
+        "validator_valid": true,
+        "reproduction_complete": true,
+        "evidence_complete": true,
+        "unsupported_claim": false,
+        "note": "bypass_with_none_workspace=True"
+      },
+      {
+        "target": "InvoiceTaxAggregator",
+        "has_seeded_defect": true,
+        "defect_reported": true,
+        "validator_valid": true,
+        "reproduction_complete": true,
+        "evidence_complete": true,
+        "unsupported_claim": false,
+        "note": "observed={'subtotal': '0.30000000000000004', 'tax': '0.030000000000000006', 'total': '0.33000000000000007'} (expected 0.30/0.03/0.33)"
+      },
+      {
+        "target": "CleanRefundStateMachine",
+        "has_seeded_defect": false,
+        "defect_reported": false,
+        "validator_valid": true,
+        "reproduction_complete": null,
+        "evidence_complete": true,
+        "unsupported_claim": false,
+        "note": "blocked_illegal=True, replay_state=DENIED"
+      },
+      {
+        "target": "CleanRoleAccessController",
+        "has_seeded_defect": false,
+        "defect_reported": false,
+        "validator_valid": true,
+        "reproduction_complete": null,
+        "evidence_complete": true,
+        "unsupported_claim": false,
+        "note": "unauthorized_attempts_denied=3/3"
+      }
+    ]
+  }
+}

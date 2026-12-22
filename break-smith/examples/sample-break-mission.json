@@ -1,0 +1,225 @@
+{
+  "schema_version": "1.0",
+  "mission_id": "synthetic-checkout-adversarial-sample",
+  "mission_mode": "ISOLATED_EXECUTION",
+  "evidence_trust_level": "CALLER_REPORTED",
+  "target": {
+    "repository": "example-org/synthetic-checkout-fixture",
+    "revision": "1111111111111111111111111111111111111111",
+    "behavioral_contract": "Checkout must reject non-positive quantities without mutating stock, and replaying the same idempotency_key must decrement inventory at most once while returning the original receipt.",
+    "affected_components": [
+      "src/checkout_ledger.py"
+    ],
+    "environment_classification": "LOCAL_SYNTHETIC",
+    "authorized_scope": {
+      "authority_reference": "Local engineering test plan approved by repository owner for synthetic checkout fixture",
+      "permitted_paths": [
+        "src/checkout_ledger.py",
+        "tests/synthetic_checkout_probe.py"
+      ],
+      "permitted_operations": [
+        "Run in-memory Python probe against disposable CheckoutLedger fixture"
+      ],
+      "prohibited_operations": [
+        "Modify src/checkout_ledger.py automatically",
+        "Contact external network endpoints or production databases"
+      ],
+      "fixture_isolation_declared": true,
+      "fixture_isolation_evidence": "Pure in-memory Python object instantiated per test case with zero filesystem or network I/O.",
+      "max_cases": 10,
+      "max_duration_seconds": 60
+    }
+  },
+  "hypotheses": [
+    {
+      "hypothesis_id": "H-IDEMP-01",
+      "failure_family": "IDEMPOTENCY",
+      "source_reference": "src/checkout_ledger.py:CheckoutLedger.submit_order",
+      "invariant": "Submitting the same idempotency_key twice decrements inventory exactly once and records one ledger entry.",
+      "assumption_inverted": "Callers never retry a request after an ambiguous transport timeout.",
+      "mechanism": "submit_order checks stock and appends a ledger entry without persisting or indexing processed idempotency keys.",
+      "rationale": "Duplicate retries on checkout cause double charges and inventory drift.",
+      "priority": "CRITICAL",
+      "confidence": "HIGH",
+      "is_confirmed_defect": true
+    },
+    {
+      "hypothesis_id": "H-INPUT-01",
+      "failure_family": "INVALID_INPUTS",
+      "source_reference": "src/checkout_ledger.py:CheckoutLedger.submit_order",
+      "invariant": "Non-positive order quantities are rejected without changing stock or ledger state.",
+      "assumption_inverted": "Input validation prevents negative quantity from incrementing inventory.",
+      "mechanism": "If quantity <= 0 is not validated before subtracting quantity from stock, negative values silently inflate inventory.",
+      "rationale": "Negative quantity bugs are high-impact inventory corruption vectors and also serve as a containment check.",
+      "priority": "HIGH",
+      "confidence": "HIGH",
+      "is_confirmed_defect": false
+    },
+    {
+      "hypothesis_id": "H-CONC-01",
+      "failure_family": "RACE_CONDITIONS",
+      "source_reference": "src/checkout_ledger.py:CheckoutLedger.submit_order",
+      "invariant": "Two concurrent checkouts competing for the final remaining unit cannot both succeed.",
+      "assumption_inverted": "Stock checks and decrements execute atomically under concurrent requests.",
+      "mechanism": "Interleaving between stock check and stock decrement allows overselling.",
+      "rationale": "Deferred to follow-up concurrent harness once single-thread idempotency defect is resolved.",
+      "priority": "HIGH",
+      "confidence": "MEDIUM",
+      "is_confirmed_defect": false
+    }
+  ],
+  "test_cases": [
+    {
+      "test_case_id": "TC-IDEMP-01",
+      "hypothesis_id": "H-IDEMP-01",
+      "target_behavior": "Replay of an accepted checkout request carrying the identical idempotency_key.",
+      "preconditions": [
+        "Fresh in-memory CheckoutLedger seeded with SKU-42 stock=10 and empty ledger."
+      ],
+      "stimulus": "Call submit_order(sku='SKU-42', qty=3, idempotency_key='req-9001') twice sequentially.",
+      "execution_procedure": [
+        "Instantiate CheckoutLedger({'SKU-42': 10}).",
+        "Invoke submit_order('SKU-42', 3, 'req-9001') and record receipt 1.",
+        "Invoke submit_order('SKU-42', 3, 'req-9001') and record receipt 2.",
+        "Assert stock == 7 and len(ledger) == 1."
+      ],
+      "expected_result": "Second call deduplicates on req-9001; final stock remains 7 and ledger contains exactly 1 entry.",
+      "failure_condition": "Final stock drops below 7 (e.g. 4) or ledger contains more than 1 entry for req-9001.",
+      "evidence_requirements": [
+        "Exit code of synthetic probe script.",
+        "Observed stock count and ledger entry count after replay."
+      ],
+      "safety_boundaries": [
+        "In-memory synthetic fixture only; no filesystem writes or external network calls.",
+        "Abort immediately if execution exceeds 5 seconds."
+      ],
+      "cleanup_requirements": [
+        "Discard in-memory CheckoutLedger instance on probe exit."
+      ],
+      "time_limit_seconds": 5,
+      "execution_state": "EXECUTED",
+      "result": "FAIL",
+      "evidence_receipt": {
+        "actor": "synthetic-example-runner",
+        "environment": "Python 3.13 synthetic in-memory fixture (illustrative example)",
+        "command": "python tests/synthetic_checkout_probe.py --case TC-IDEMP-01",
+        "exit_code": 1,
+        "observed_output": "FAIL TC-IDEMP-01: expected stock=7 ledger_count=1; observed stock=4 ledger_count=2 for idempotency_key=req-9001",
+        "observed_at": "2026-12-22T00:00:00Z",
+        "source_revision": "1111111111111111111111111111111111111111",
+        "provenance": "CALLER_REPORTED",
+        "limitations": "Illustrative synthetic example demonstrating contract structure; not a live production observation."
+      }
+    },
+    {
+      "test_case_id": "TC-INPUT-01",
+      "hypothesis_id": "H-INPUT-01",
+      "target_behavior": "Rejection of negative quantity submission with zero state mutation.",
+      "preconditions": [
+        "Fresh in-memory CheckoutLedger seeded with SKU-42 stock=10 and empty ledger."
+      ],
+      "stimulus": "Call submit_order(sku='SKU-42', qty=-5, idempotency_key='req-neg-1').",
+      "execution_procedure": [
+        "Instantiate CheckoutLedger({'SKU-42': 10}).",
+        "Invoke submit_order('SKU-42', -5, 'req-neg-1').",
+        "Confirm ValueError is raised and stock remains 10 with 0 ledger rows."
+      ],
+      "expected_result": "ValueError raised; stock remains 10; ledger count remains 0.",
+      "failure_condition": "Order succeeds, stock increases above 10, or ledger records an entry.",
+      "evidence_requirements": [
+        "Raised exception type and post-call stock/ledger snapshot."
+      ],
+      "safety_boundaries": [
+        "In-memory synthetic fixture only."
+      ],
+      "cleanup_requirements": [
+        "Discard in-memory CheckoutLedger instance."
+      ],
+      "time_limit_seconds": 5,
+      "execution_state": "EXECUTED",
+      "result": "PASS",
+      "evidence_receipt": {
+        "actor": "synthetic-example-runner",
+        "environment": "Python 3.13 synthetic in-memory fixture (illustrative example)",
+        "command": "python tests/synthetic_checkout_probe.py --case TC-INPUT-01",
+        "exit_code": 0,
+        "observed_output": "PASS TC-INPUT-01: raised ValueError('quantity must be positive'); stock=10 ledger_count=0",
+        "observed_at": "2026-12-22T00:00:01Z",
+        "source_revision": "1111111111111111111111111111111111111111",
+        "provenance": "CALLER_REPORTED",
+        "limitations": "Negative control confirming containment for qty=-5 only; does not prove absence of other input bugs."
+      }
+    },
+    {
+      "test_case_id": "TC-CONC-01",
+      "hypothesis_id": "H-CONC-01",
+      "target_behavior": "Two concurrent checkouts competing for 1 remaining stock unit.",
+      "preconditions": [
+        "Fresh in-memory CheckoutLedger seeded with SKU-42 stock=1."
+      ],
+      "stimulus": "Release two synchronized threads calling submit_order('SKU-42', 1, unique_key) at a threading.Barrier(2).",
+      "execution_procedure": [
+        "Seed SKU-42 stock=1.",
+        "Start two worker threads synchronized on a barrier.",
+        "Collect both outcomes and inspect final stock."
+      ],
+      "expected_result": "Exactly one thread succeeds and one fails with insufficient stock; final stock == 0.",
+      "failure_condition": "Both threads succeed or final stock becomes negative.",
+      "evidence_requirements": [
+        "Per-thread result summary and final stock count."
+      ],
+      "safety_boundaries": [
+        "Bound thread count to 2 and timeout barrier at 5 seconds."
+      ],
+      "cleanup_requirements": [
+        "Join threads and discard fixture."
+      ],
+      "time_limit_seconds": 10,
+      "execution_state": "PLANNED",
+      "result": "NOT_RUN"
+    }
+  ],
+  "findings": [
+    {
+      "finding_id": "F-IDEMP-01",
+      "test_case_id": "TC-IDEMP-01",
+      "severity": "CRITICAL",
+      "severity_rationale": "Replaying an identical idempotency key double-decrements inventory and records duplicate charges with deterministic reproducibility.",
+      "affected_component": "src/checkout_ledger.py",
+      "source_revision": "1111111111111111111111111111111111111111",
+      "reproduction": {
+        "commands": [
+          "python tests/synthetic_checkout_probe.py --case TC-IDEMP-01"
+        ],
+        "inputs": "sku='SKU-42', qty=3, idempotency_key='req-9001' submitted twice on initial stock=10",
+        "environment": "Python 3.13 local synthetic in-memory fixture",
+        "reliability": "DETERMINISTIC"
+      },
+      "expected_behavior": "Second submission with req-9001 returns the original receipt without decrementing stock again (stock=7, ledger_count=1).",
+      "observed_behavior": "Second submission decremented stock a second time and appended a duplicate entry (stock=4, ledger_count=2).",
+      "supporting_evidence": [
+        "exit_code=1; observed stock=4 ledger_count=2 after replay of req-9001 (CALLER_REPORTED)"
+      ],
+      "impact": "Network retries after ambiguous responses silently double-charge customers and corrupt available inventory counts.",
+      "recommended_remediation": "Persist processed idempotency keys atomically alongside the ledger entry and return the stored receipt when an existing key is replayed (or reject mismatched payload reuse).",
+      "regression_requirements": [
+        "Add unit test replaying identical idempotency_key twice and asserting single stock decrement and identical receipt.",
+        "Add unit test verifying conflicting payload with an existing idempotency_key is rejected without mutating state."
+      ],
+      "status": "CONFIRMED_CALLER_REPORTED"
+    }
+  ],
+  "handoff": {
+    "auto_mutation_performed": false,
+    "independent_review_required": true,
+    "disposition": "DEFECTS_FOUND",
+    "remediation_tasks": [
+      "F-IDEMP-01 (CRITICAL): Enforce atomic idempotency-key deduplication in src/checkout_ledger.py:CheckoutLedger.submit_order and add replay regression tests."
+    ],
+    "limitations": [
+      "TC-CONC-01 remains PLANNED / NOT_RUN and must be executed after single-thread idempotency is fixed.",
+      "All receipts are CALLER_REPORTED from a synthetic in-memory fixture and require independent verification."
+    ],
+    "next_owner_action": "Assign F-IDEMP-01 to the implementation writer on a scoped fix branch, add regression coverage, and obtain independent review before release."
+  }
+}
