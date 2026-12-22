@@ -7,9 +7,9 @@
 - **Repository:** `Kirch-Nairu/Break-Smith.forge`
 - **Implementation Branch:** `KIRCH-BREAK-SMITH-R1-COMMERCIALIZATION`
 - **Foundation Base Commit:** `91d01669eb4f29d6c763cdf98fab75fa84682eb7` (`KIRCH-BREAK-SMITH-FOUNDATION`, PR #1 DRAFT untouched)
-- **Frozen Source Commit Used for Packaging:** `dc8345fcd4c50407e027ebb7188e87cb24062545`
+- **Frozen Source Commit Used for Packaging:** `c89c292ecdc4aa166b9b1e9b794319dcdd9b55de` (`ZipInfo.create_system=3` + LF normalization)
 - **Distribution Tree SHA (`HEAD:break-smith`):** `3c6a6c1c731e25047eed85d13c035de61b5b9981`
-- **Note on Source vs. Wrapper Commit:** Generated reports and `dist/package-manifest.json` record frozen source commit `dc8345fcd4c50407e027ebb7188e87cb24062545` because `scripts/build_package.py` fails closed on dirty working trees under `break-smith/`. The subsequent evidence/artifact wrapper commit leaves `HEAD:break-smith` byte-for-byte identical (`3c6a6c1c731e25047eed85d13c035de61b5b9981`), verified fail-closed by `scripts/verify_package.py`'s `git_tree_custody` check.
+- **Note on Source vs. Wrapper Commit:** Generated `dist/package-manifest.json` records `c89c292ecdc4aa166b9b1e9b794319dcdd9b55de` (`break_smith_tree_sha = 3c6a6c1c731e25047eed85d13c035de61b5b9981`), unchanged from `dc8345fcd4c50407e027ebb7188e87cb24062545`. Cross-platform GitHub Actions CI verified bit-for-bit ZIP parity (`c037390449b9564212a0af19f9abf8367e43ac818591ace1b30aeda0e224129a`) across Windows & Linux on Python 3.11, 3.12, and 3.13.
 - **Environment:** Python `3.13.5` on `Windows-11-10.0.26300-SP0`, Git `2.55.0.windows.3`
 - **Authenticated GitHub Actor:** `Kirch-Nairu` (`viewerPermission: ADMIN`)
 
@@ -72,12 +72,17 @@
 | Unsupported Claims | `0` | `0` |
 | Wall-Clock Execution Time | `0.22 ms` | `1731.09 ms` (includes 8 validator subprocesses) |
 
+### Pass 5 — Cross-Platform GitHub Actions CI & Reproducibility Hardening (`8b244f3` → `c89c292` → `5864279`)
+- **Initial CI Run (`50968491805`):** All 6 OS × Python matrix legs (`ubuntu-latest`/`windows-latest` × `3.11`/`3.12`/`3.13`) PASSED; `Cross-Platform Archive Reproducibility Gate` caught a 1-byte ZIP header mismatch (`ZipInfo.create_system = 0` on Windows vs. `3` on Linux).
+- **Remediation (`c89c292` → `5864279`):** Pinned `zinfo.create_system = 3` in `scripts/build_package.py` alongside LF normalization (`.gitattributes` + CRLF→LF), rebuilt `dist/`, and re-ran CI (`50968763591`): **7 / 7 jobs PASSED** with bit-for-bit ZIP SHA-256 `c037390449b9564212a0af19f9abf8367e43ac818591ace1b30aeda0e224129a` across all 6 legs and committed `dist/`.
+
 ## 5. Commercial Package Receipt
 
 - **Package Path:** `dist/kirion-break-smith-1.0.0-rc.1.zip`
 - **Size:** `41,600` bytes (`12` allowlisted files under `break-smith/`)
-- **SHA-256:** `27cad3bf23d999622d619ac10fe7929737089a205d43f5eab9a375751a7e5d75`
+- **SHA-256 (Cross-Platform Reproducible):** `c037390449b9564212a0af19f9abf8367e43ac818591ace1b30aeda0e224129a`
 - **Sidecar Checksum:** `dist/kirion-break-smith-1.0.0-rc.1.zip.sha256`
 - **Manifest:** `dist/package-manifest.json`
-- **Source Commit SHA:** `dc8345fcd4c50407e027ebb7188e87cb24062545`
+- **Source Commit SHA:** `c89c292ecdc4aa166b9b1e9b794319dcdd9b55de`
 - **Distribution Tree SHA:** `3c6a6c1c731e25047eed85d13c035de61b5b9981`
+- **Verified Green CI Run:** https://github.com/Kirch-Nairu/Break-Smith.forge/actions/runs/50968763591
