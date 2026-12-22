@@ -1,7 +1,7 @@
-# PROPOSED PROPRIETARY COMMERCIAL LICENSE — KIRION BREAK SMITH
+# COMMERCIAL LICENSE — KIRION BREAK SMITH (APPROVED & ACTIVATED)
 
-> **APPROVAL STATUS: FINAL PROPOSED TERMS FOR ENGINEER KIRCH IVAN BALITE — NOT YET ACTIVATED.**  
-> This document contains zero unresolved placeholders and is aligned with Agensi (`agensi.io`) seller and customer terms. **It does NOT take legal effect and is NOT installed in `break-smith/LICENSE.txt` until explicitly approved by Engineer Kirch Ivan Balite.**
+> **APPROVAL STATUS: APPROVED & ACTIVATED BY ENGINEER KIRCH IVAN BALITE (2026-12-22).**  
+> Installed verbatim (plain text) in `break-smith/LICENSE.txt` and referenced in `break-smith/SKILL.md`.
 
 ---
 
@@ -19,7 +19,7 @@ By purchasing, downloading, installing, or invoking the Software via a connected
 
 - **Licensed Usage Right Only (Not a Sale of Ownership):** Purchasing Kirion Break Smith grants Licensee a limited, non-exclusive, non-transferable, non-sublicensable, perpetual license to **use** the purchased major release (`1.x`) strictly as set forth in this Agreement. **No title or intellectual property ownership is transferred.**
 - **Retention of Ownership:** Licensor retains all right, title, and interest—including all copyright, trade secret, trademark, and moral rights—in and to Kirion Break Smith, the Kirion Engineering Arsenal brand, its documentation, schemas, scripts, and visual assets.
-- **Ownership of Licensee Outputs:** Licensee retains full ownership of Licensee's own source code, adversarial test plans, defect dossiers, and regression handoffs generated while using the Software on Licensee's projects.
+- **Ownership of Licensee Outputs:** As between Licensor and Licensee, Licensee retains all rights in Licensee's own source code, adversarial test plans, defect dossiers, regression handoffs, and other outputs generated through authorized use of the Software, to the extent permitted by applicable law and subject to applicable third-party rights. Licensor claims no ownership of such outputs merely because they were generated using the Software. This provision does not transfer ownership of the Software or its underlying intellectual property.
 
 ### 2. Scope of Purchased Individual License (\$24.99 One-Time Purchase)
 
@@ -41,6 +41,7 @@ Where Licensee acquires the Software through **Agensi** (`agensi.io`):
 ### 4. Permitted Inference Use vs. Prohibited Model Training & Redistribution
 
 - **Permitted Execution / Inference Use:** Licensee's AI coding agents may read and execute `SKILL.md`, references, templates, and `validate_break_mission.py` at inference time to analyze Licensee's software and generate engineering evidence.
+- **Authorized Third-Party Processing:** Licensee may transmit and process the Software through third-party AI service providers solely as reasonably necessary for authorized inference, execution, and engineering workflows under this Agreement, subject to applicable marketplace restrictions. Such processing does not constitute prohibited redistribution when limited to authorized use. Licensee must not knowingly authorize the use of the Software for model training, fine-tuning, distillation, or competing product development and should use available provider controls to prevent such use.
 - **Prohibited Uses:** Licensee may **NOT**:
   1. Redistribute, resell, sublicense, rent, lease, publish, mirror, or share the Software (in whole or in part, modified or unmodified) in public repositories, public skill indexes, competing marketplaces, team-wide unseated shares, or commercial SaaS wrappers.
   2. Extract, scrape, copy, or export the Software's instructions, taxonomy, or validator source to create a competing agent skill, prompt pack, or derivative commercial product.
@@ -63,9 +64,11 @@ TO THE MAXIMUM EXTENT PERMITTED BY APPLICABLE LAW, LICENSOR SHALL NOT BE LIABLE 
 
 This Agreement remains effective perpetually for the purchased `1.x` release unless terminated. Licensee's rights terminate automatically without notice upon material breach of Section 4 (Prohibited Uses). Upon termination, Licensee must cease using and delete all copies of the Software; Licensee retains ownership of previously generated engineering dossiers for Licensee's own codebases.
 
-### 7. Governing Law & Severability
+### 7. Governing Law, Mandatory Rights & Severability
 
 This Agreement is governed by and construed in accordance with the laws of the **Republic of the Philippines**, without regard to conflict-of-law rules, except where mandatory consumer-protection laws of Licensee's jurisdiction require otherwise. If any provision is held unenforceable, the remaining provisions continue in full force and effect.
+
+**Preservation of Mandatory Rights:** Nothing in this Agreement excludes, restricts, or waives any consumer rights, statutory remedies, warranties, or protections that cannot lawfully be excluded or restricted. All warranty exclusions, liability limitations, termination provisions, and governing-law provisions apply only to the maximum extent permitted by applicable law. Mandatory consumer-protection requirements prevail to the extent of any conflict.
 
 ---
 

@@ -36,15 +36,11 @@
 - **Current Repository Visibility:** `Kirch-Nairu/Break-Smith.forge` is **PUBLIC** (`isPrivate: false`).
   - **Commercial Risk Note:** Because the repository is currently public on GitHub while `break-smith/` contains the full paid-product skill files, anyone browsing the public repository can read `break-smith/` directly unless visibility or distribution boundaries are explicitly managed by the owner. (Per strict governance boundaries, repository visibility was **NOT** altered.)
 - **Current License State:**
-  - Repository root has **no** `LICENSE` file (default copyright: All Rights Reserved by Kirch Ivan Balite).
-  - `break-smith/LICENSE.txt` explicitly states **All Rights Reserved — Commercial Licensing Status: Pending Owner Selection**.
-  - Proposed proprietary commercial license terms have been drafted separately in [commercial/PROPOSED_COMMERCIAL_LICENSE.md](../../commercial/PROPOSED_COMMERCIAL_LICENSE.md) for Engineer Kirch's review and approval.
+  - Repository root has **no** separate open-source `LICENSE` file (default copyright: All Rights Reserved by Kirch Ivan Balite).
+  - `break-smith/LICENSE.txt` contains the Engineer-approved **Kirion Break Smith Commercial End-User License Agreement** (activated 2026-12-22 with the three owner legal clarifications), synchronized with `break-smith/SKILL.md` (`license: Proprietary — Kirion Break Smith Commercial EULA (see LICENSE.txt)`) and `commercial/PROPOSED_COMMERCIAL_LICENSE.md`.
 
 ---
 
-## 4. Exact License Activation Procedure (Upon Engineer Approval)
+## 4. License Activation Status
 
-Once Engineer Kirch approves or edits the proposed commercial license terms:
-1. Replace `break-smith/LICENSE.txt` with the owner-approved final license text (removing the `DRAFT` header).
-2. Update the `license:` field in `break-smith/SKILL.md` YAML frontmatter to match the approved license identifier/title.
-3. Commit the license update on a scoped commit, run `python scripts/build_package.py` and `python -O scripts/verify_package.py`, and record the newly generated ZIP SHA-256 checksum prior to commercial publication.
+**ACTIVATED (2026-12-22):** Approved proprietary EULA installed in `break-smith/LICENSE.txt`, `break-smith/SKILL.md` frontmatter updated, cross-platform ZIP rebuilt via `scripts/build_package.py`, and re-verified under `python -O scripts/verify_package.py` and GitHub Actions CI.

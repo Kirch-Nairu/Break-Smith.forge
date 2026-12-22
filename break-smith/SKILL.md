@@ -1,7 +1,7 @@
 ---
 name: break-smith
 description: Adversarial testing and failure discovery skill for coding agents. Transforms software requirements and implementation changes into source-pinned failure hypotheses, bounded negative-test plans, reproducible defect cases, structured evidence dossiers, and non-mutating engineering handoffs.
-license: Proprietary — All Rights Reserved (commercial license pending owner selection; see LICENSE.txt)
+license: Proprietary — Kirion Break Smith Commercial EULA (see LICENSE.txt)
 compatibility: Portable standalone Agent Skill. Optional deterministic mission validator requires Python 3.11+ standard library only (no third-party packages, network access, or external services).
 metadata:
   product: Kirion Break Smith

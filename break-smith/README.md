@@ -79,7 +79,7 @@ Break Smith requires none of the other products to operate.
 - **Guidance vs. Enforcement**: A text skill and a deterministic JSON validator cannot physically sandbox host processes, verify OS permissions, or prove that a caller-reported command actually ran. Human operators and execution hosts remain responsible for environment isolation, authorization, and independent verification.
 - **Structural Validation != Acceptance**: A `0` exit from `validate_break_mission.py` confirms structural and internal-consistency compliance only. Execution receipts remain `CALLER_REPORTED` until independently verified.
 - **No Automatic Code Modification**: Break Smith produces evidence and regression handoffs; it does not silently patch customer code.
-- **License Notice**: Final commercial license terms remain pending owner selection (see [LICENSE.txt](LICENSE.txt)).
+- **License:** Licensed under the Kirion Break Smith Commercial End-User License Agreement (see [LICENSE.txt](LICENSE.txt)).
 
 ---
 

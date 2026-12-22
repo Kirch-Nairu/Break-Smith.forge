@@ -100,7 +100,7 @@ python scripts/verify_package.py
 
 - **Non-Mutating:** Break Smith never automatically edits customer application source code (`auto_mutation_performed: false`).
 - **Guidance vs. Enforcement:** A portable text skill and JSON validator verify structural contract integrity; they do not enforce OS sandboxing or confer independent acceptance.
-- **Owner Authority:** Licensing terms (`break-smith/LICENSE.txt`), independent review, merge to `main`, and marketplace publication remain strictly reserved for Engineer Kirch Ivan Balite.
+- **Owner Authority:** Commercial EULA is activated in [break-smith/LICENSE.txt](break-smith/LICENSE.txt); independent acceptance, merge to `main`, and marketplace publication remain strictly reserved for Engineer Kirch Ivan Balite.
 
 **Created by Kirch Ivan Balite · Kirjane Labs**
 

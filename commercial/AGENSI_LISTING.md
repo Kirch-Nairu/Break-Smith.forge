@@ -1,6 +1,6 @@
 # Agensi Marketplace Listing — Kirion Break Smith
 
-> **Publication Status:** PREPARED — NOT PUBLISHED. Final pricing, license activation, independent acceptance, and Agensi publication require explicit approval by Engineer Kirch Ivan Balite.
+> **Publication Status:** PREPARED — NOT PUBLISHED. Commercial EULA is activated in `break-smith/LICENSE.txt`; independent acceptance, PR #2 merge, and Agensi publication require explicit approval by Engineer Kirch Ivan Balite.
 
 ---
 
@@ -94,7 +94,7 @@ Part of the **Kirion Engineering Arsenal**—cleanly separated from **Skill Smit
 - **Structural Validation != Independent Acceptance:** A `0` exit from `validate_break_mission.py` verifies contract schema, safety gates, and internal consistency only; execution receipts remain `CALLER_REPORTED` until independently verified.
 - **Verification Scope (No Live AI-Agent Superiority Claim):** Development repository verification (maintained outside the 12-file customer ZIP distribution) consists of deterministic unit/red-team tests (`34` tests), a synthetic 13-family qualification corpus with paired clean negative controls (`0` false positives), and a deterministic synthetic protocol comparison (`N=8`). These deterministic fixtures verify contract behavior and regression coverage only; they do **not** constitute a live multi-model AI-agent benchmark and no live AI-agent superiority is claimed.
 - **macOS Testing:** Designed with portable Python 3.11+ standard library, with CI verification executed on Linux (`ubuntu-latest`) and Windows (`windows-latest`); macOS runner execution is `NOT_RUN`.
-- **Licensing Status:** Proposed proprietary commercial license terms are prepared for owner approval (`commercial/PROPOSED_COMMERCIAL_LICENSE.md`) and are not yet activated in `break-smith/LICENSE.txt`.
+- **Licensing:** Proprietary **Kirion Break Smith Commercial End-User License Agreement** (activated in `break-smith/LICENSE.txt`; \$24.99 one-time Individual Seat license; IP ownership retained by Kirch Ivan Balite / Kirjane Labs).
 
 ## 12. FAQ
 
