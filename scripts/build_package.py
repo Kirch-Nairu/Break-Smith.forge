@@ -121,6 +121,7 @@ def build_package(*, allow_dirty: bool = False) -> dict:
             raw = src.read_bytes().replace(b"\r\n", b"\n")
             arcname = f"break-smith/{rel}"
             zinfo = zipfile.ZipInfo(filename=arcname, date_time=FIXED_ZIP_TIME)
+            zinfo.create_system = 3  # Canonical POSIX/Unix header byte for Windows/Linux bit-for-bit parity
             zinfo.compress_type = zipfile.ZIP_DEFLATED
             zinfo.external_attr = 0o100644 << 16
             zf.writestr(zinfo, raw)
