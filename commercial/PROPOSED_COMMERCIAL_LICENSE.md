@@ -1,66 +1,79 @@
 # PROPOSED PROPRIETARY COMMERCIAL LICENSE — KIRION BREAK SMITH
 
-> **STATUS: DRAFT PROPOSAL FOR ENGINEER APPROVAL ONLY — NOT YET IN EFFECT.**  
-> This draft confers **zero** license grant until formally approved, finalized (with legal review as desired by the owner), and placed into `break-smith/LICENSE.txt` by Engineer Kirch Ivan Balite.
+> **APPROVAL STATUS: FINAL PROPOSED TERMS FOR ENGINEER KIRCH IVAN BALITE — NOT YET ACTIVATED.**  
+> This document contains zero unresolved placeholders and is aligned with Agensi (`agensi.io`) seller and customer terms. **It does NOT take legal effect and is NOT installed in `break-smith/LICENSE.txt` until explicitly approved by Engineer Kirch Ivan Balite.**
 
 ---
 
-## KIRION BREAK SMITH — COMMERCIAL END-USER LICENSE AGREEMENT (PROPOSED DRAFT)
+## KIRION BREAK SMITH — COMMERCIAL END-USER LICENSE AGREEMENT
 
-**Copyright (c) 2026 Kirch Ivan Balite / Kirjane Labs. All rights reserved.**
+**Product:** Kirion Break Smith (`1.x`)  
+**Licensor:** Kirch Ivan Balite / Kirjane Labs  
+**Copyright:** Copyright (c) 2026 Kirch Ivan Balite / Kirjane Labs. All rights reserved.
 
-This Commercial End-User License Agreement ("Agreement") governs your use of **Kirion Break Smith** (including `SKILL.md`, reference documentation, Markdown templates, example artifacts, and the bundled `validate_break_mission.py` utility, collectively the "Software"), distributed by Kirch Ivan Balite / Kirjane Labs ("Licensor") through Agensi or another authorized storefront.
+This Commercial End-User License Agreement ("Agreement") governs access to and use of **Kirion Break Smith**—including `SKILL.md`, reference documentation, Markdown templates, synthetic examples, and the bundled `scripts/validate_break_mission.py` utility (collectively, the "Software")—distributed by Licensor through the Agensi marketplace (`agensi.io`, operated by Agensi BV) or another expressly authorized direct channel.
 
-By downloading, installing, or using the Software after purchasing a valid license, you ("Licensee") agree to the terms below.
+By purchasing, downloading, installing, or invoking the Software via a connected AI coding agent, you ("Licensee") agree to the terms of this Agreement.
 
-### 1. License Tiers & Grant of Rights
+### 1. License Grant vs. Intellectual Property Ownership
 
-Subject to full payment of applicable fees and compliance with this Agreement, Licensor grants Licensee a non-exclusive, non-transferable, non-sublicensable, perpetual license for the purchased major release (`1.x`) strictly according to the purchased tier:
+- **Licensed Usage Right Only (Not a Sale of Ownership):** Purchasing Kirion Break Smith grants Licensee a limited, non-exclusive, non-transferable, non-sublicensable, perpetual license to **use** the purchased major release (`1.x`) strictly as set forth in this Agreement. **No title or intellectual property ownership is transferred.**
+- **Retention of Ownership:** Licensor retains all right, title, and interest—including all copyright, trade secret, trademark, and moral rights—in and to Kirion Break Smith, the Kirion Engineering Arsenal brand, its documentation, schemas, scripts, and visual assets.
+- **Ownership of Licensee Outputs:** Licensee retains full ownership of Licensee's own source code, adversarial test plans, defect dossiers, and regression handoffs generated while using the Software on Licensee's projects.
 
-- **Individual / Solo Developer License (1 Seat):** Permits one (1) named individual to install and use the Software across their personal or work coding-agent environments on any number of their own machines for personal, freelance, or commercial software development projects.
-- **Team / Organization Seat Pack (Up to 10 Seats, or Seat Count Specified at Purchase):** Permits the purchasing legal entity to deploy and use the Software across internal repositories and coding-agent environments for up to the licensed number of individual engineers within the same organization.
+### 2. Scope of Purchased Individual License (\$24.99 One-Time Purchase)
 
-### 2. Permitted Uses
+Each standard **\$24.99 one-time purchase** grants one (1) named individual engineer ("Seat Holder") the right to:
+- Load and invoke `break-smith/` within their personal or work coding-agent environments (e.g., Claude Code, Cursor, Codex CLI, Gemini CLI, Antigravity, or Agensi-connected agent sessions) across any number of machines operated by that Seat Holder.
+- Execute `scripts/validate_break_mission.py` locally or in private CI pipelines supporting projects worked on by the Seat Holder.
+- Use the Software for personal, freelance, client-consulting, or internal commercial software engineering work performed by the Seat Holder.
+- Adapt bundled Markdown templates (`templates/*.md`) strictly for the Seat Holder's internal project documentation.
 
-Licensee may:
-- Load `break-smith/` into local or CI coding-agent environments operated by licensed seat holders.
-- Run `scripts/validate_break_mission.py` in local development or private CI pipelines to validate Break Mission artifacts.
-- Customize templates or examples strictly for Licensee's own internal engineering workflows.
-- Retain and share generated test plans, defect dossiers, and regression handoffs produced while using the Software.
+Multi-engineer organizations deploying Kirion Break Smith across multiple developers require one Individual License per Seat Holder or a separate written multi-seat license from Licensor.
 
-### 3. Restrictions & Prohibited Uses
+### 3. Agensi Marketplace Compatibility & Platform Delivery
 
-Licensee may **NOT**:
-- Redistribute, resell, sublicense, rent, lease, lend, publish, or publicly host the Software (in whole or in part, modified or unmodified) in public repositories, public skill directories, competing marketplaces, or commercial SaaS wrappers.
-- Remove, alter, or obscure copyright notices, product attribution, or license notices in the Software.
-- Use the Software to conduct unauthorized testing, intrusion attempts, denial-of-service attacks, credential abuse, or destructive operations against production systems, third-party services, or targets without explicit legal authorization.
-- Misrepresent structural validation output (`validate_break_mission.py`) as independent security certification, compliance attestation, or Licensor warranty.
+Where Licensee acquires the Software through **Agensi** (`agensi.io`):
+- Licensor grants Agensi BV only the limited platform distribution, security-scanning, anti-copy protection, and authorized-buyer delivery rights specified in Agensi's Seller Terms.
+- Licensee agrees to comply with Agensi's Customer Terms of Service, including Agensi's anti-copy and anti-export protections for context-delivered skills.
+- Statutory consumer rights, payment processing (via Stripe), and marketplace refund or money-back guarantee procedures administered by Agensi are governed by Agensi's applicable Customer Terms and remain unaffected by this Agreement. In the event of an express conflict regarding marketplace payment or refund handling, Agensi's mandatory platform terms control solely with respect to that marketplace transaction.
 
-### 4. Safety, Isolation & Non-Warranty Disclaimer
+### 4. Permitted Inference Use vs. Prohibited Model Training & Redistribution
 
-THE SOFTWARE IS PROVIDED **"AS IS"**, WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE, NON-INFRINGEMENT, OR ABSENCE OF SOFTWARE DEFECTS.
+- **Permitted Execution / Inference Use:** Licensee's AI coding agents may read and execute `SKILL.md`, references, templates, and `validate_break_mission.py` at inference time to analyze Licensee's software and generate engineering evidence.
+- **Prohibited Uses:** Licensee may **NOT**:
+  1. Redistribute, resell, sublicense, rent, lease, publish, mirror, or share the Software (in whole or in part, modified or unmodified) in public repositories, public skill indexes, competing marketplaces, team-wide unseated shares, or commercial SaaS wrappers.
+  2. Extract, scrape, copy, or export the Software's instructions, taxonomy, or validator source to create a competing agent skill, prompt pack, or derivative commercial product.
+  3. Use the Software's text, schemas, examples, or source code to train, fine-tune, distill, or generate synthetic training datasets for machine learning or foundation models.
+  4. Remove, alter, or obscure copyright, attribution, or license notices in the Software.
+  5. Use the Software for unauthorized penetration testing, intrusion, credential abuse, denial-of-service, or destructive activity against production systems, third-party infrastructure, or targets without explicit legal authorization.
+  6. Misrepresent structural validation output (`validate_break_mission.py`) as independent security certification, regulatory compliance attestation, or Licensor warranty.
 
-Licensee acknowledges and agrees that:
-- Kirion Break Smith is a portable guidance skill and deterministic structural schema validator; it does **not** enforce operating-system sandboxing, network isolation, identity verification, or runtime supervision.
-- Licensee bears sole responsibility for verifying authorization, isolating test fixtures, protecting secrets/personal data, and independently reviewing all agent-generated findings and code changes prior to release.
-- Passing validation or adversarial probes does not guarantee that Licensee's software is defect-free or production-safe.
+### 5. Safety Boundary, Non-Warranty & Limitation of Liability
 
-### 5. Limitation of Liability
+THE SOFTWARE IS PROVIDED **"AS IS"**, WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING WITHOUT LIMITATION WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE, NON-INFRINGEMENT, OR ERROR-FREE OPERATION.
 
-TO THE MAXIMUM EXTENT PERMITTED BY APPLICABLE LAW, IN NO EVENT SHALL LICENSOR BE LIABLE FOR ANY INDIRECT, INCIDENTAL, SPECIAL, CONSEQUENTIAL, EXEMPLARY, OR PUNITIVE DAMAGES, OR ANY LOSS OF DATA, REVENUE, PROFITS, OR BUSINESS INTERRUPTION ARISING OUT OF OR RELATED TO USE OF THE SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGES. LICENSOR'S AGGREGATE LIABILITY UNDER THIS AGREEMENT SHALL NOT EXCEED THE TOTAL LICENSE FEE ACTUALLY PAID BY LICENSEE FOR THE SOFTWARE IN THE TWELVE (12) MONTHS PRECEDING THE CLAIM.
+Licensee expressly acknowledges that:
+- Kirion Break Smith is a portable guidance skill and deterministic structural schema validator; it does **not** enforce operating-system sandboxing, network firewalls, identity authentication, or live process supervision.
+- Licensee bears sole responsibility for verifying authorization, isolating test environments, protecting secrets and personal data, and independently verifying all agent-generated findings and code changes prior to production release.
 
-### 6. Intellectual Property & Reservation of Rights
+TO THE MAXIMUM EXTENT PERMITTED BY APPLICABLE LAW, LICENSOR SHALL NOT BE LIABLE FOR ANY INDIRECT, INCIDENTAL, SPECIAL, CONSEQUENTIAL, EXEMPLARY, OR PUNITIVE DAMAGES, OR ANY LOSS OF DATA, REVENUE, PROFITS, OR BUSINESS INTERRUPTION ARISING OUT OF OR RELATED TO THE SOFTWARE. LICENSOR'S TOTAL AGGREGATE LIABILITY FOR ANY CLAIM UNDER THIS AGREEMENT SHALL NOT EXCEED THE ACTUAL LICENSE FEE PAID BY LICENSEE FOR THE SOFTWARE (USD \$24.99 FOR A STANDARD INDIVIDUAL LICENSE).
 
-Licensor retains all right, title, and interest in and to the Software, including the **Kirion** and **Break Smith** names, visual assets, documentation, and code. All rights not expressly granted herein are reserved.
+### 6. Term & Termination
 
-### 7. Termination
+This Agreement remains effective perpetually for the purchased `1.x` release unless terminated. Licensee's rights terminate automatically without notice upon material breach of Section 4 (Prohibited Uses). Upon termination, Licensee must cease using and delete all copies of the Software; Licensee retains ownership of previously generated engineering dossiers for Licensee's own codebases.
 
-This Agreement terminates automatically without notice if Licensee materially breaches Section 3 (Restrictions). Upon termination, Licensee must cease using and destroy all copies of the Software (generated engineering dossiers for Licensee's own software remain Licensee's property).
+### 7. Governing Law & Severability
 
-### 8. Governing Law
-
-This Agreement shall be governed by and construed in accordance with the laws of `[INSERT JURISDICTION — e.g., Republic of the Philippines / owner-designated jurisdiction]`, without regard to conflict-of-law principles.
+This Agreement is governed by and construed in accordance with the laws of the **Republic of the Philippines**, without regard to conflict-of-law rules, except where mandatory consumer-protection laws of Licensee's jurisdiction require otherwise. If any provision is held unenforceable, the remaining provisions continue in full force and effect.
 
 ---
 
-*Note to Engineer Kirch Ivan Balite: Before adopting this draft for live commercial sales, fill in Section 8 (Governing Law jurisdiction), confirm seat count limits for the Team tier, and optionally have legal counsel review jurisdiction-specific consumer/refund clauses alongside Agensi's marketplace terms.*
+### Compatibility Audit Summary (Agensi Seller & Customer Terms)
+
+- **Licensed Use vs. IP Ownership:** Matches Agensi's published model (`agensi.io`: skills are licensed for use, not sold outright; creators retain full IP ownership).
+- **Anti-Copy & Anti-Redistribution:** Aligns directly with Agensi's prohibition against saving, copying, exporting, sharing, sublicensing, or reselling marketplace skills.
+- **No Conflicting License-Key DRM:** Compatible with Agensi's keyless delivery and offline standalone `SKILL.md` installation.
+- **Pricing & Checkout Compatibility:** Proposed **\$24.99 one-time purchase** exceeds Agensi's \$5 card-checkout minimum and aligns cleanly with Agensi's 70% creator / 30% platform Stripe Connect revenue model.
+- **AI Training & Security Scan Alignment:** Explicitly distinguishes permitted agent inference execution from prohibited model training/distillation, and explicitly permits Agensi's automated pre-listing security scanning.
+- **Verification Disclosure:** Platform terms were verified against publicly indexed `agensi.io` pages on 2026-12-22; Engineer Kirch should review the live seller dashboard agreement inside Agensi prior to clicking Publish.

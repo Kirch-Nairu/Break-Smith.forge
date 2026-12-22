@@ -1,0 +1,179 @@
+name: Break Smith Qualification & Reproducibility CI
+
+on:
+  push:
+    branches:
+      - main
+      - "KIRCH-BREAK-SMITH-*"
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  qualify:
+    name: Qualify (${{ matrix.os }} / Python ${{ matrix.python-version }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        python-version: ["3.11", "3.12", "3.13"]
+
+    steps:
+      - name: Checkout repository with full history
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python ${{ matrix.python-version }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Record runtime environment
+        shell: bash
+        run: |
+          python --version
+          git rev-parse HEAD
+          git rev-parse HEAD:break-smith
+
+      - name: Run 34 automated unit, red-team, and integrity tests (standard & -O)
+        shell: bash
+        run: |
+          python -m unittest discover -s tests -v
+          python -O -m unittest discover -s tests -v
+
+      - name: Run deterministic 13-family qualification corpus
+        shell: bash
+        run: |
+          python qualification/run_qualification.py --output ci-qualification-report.json
+
+      - name: Run held-out benchmark and verify CLI reproduction
+        shell: bash
+        run: |
+          python benchmark/run_benchmark.py --output ci-benchmark-report.json
+          python benchmark/run_benchmark.py --mode break-smith --target clean-rbac
+
+      - name: Build deterministic release package and verify (standard & -O)
+        shell: bash
+        run: |
+          python scripts/build_package.py
+          python scripts/verify_package.py
+          python -O scripts/verify_package.py
+
+      - name: Upload matrix leg package and verification artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: leg-${{ matrix.os }}-py${{ matrix.python-version }}
+          retention-days: 30
+          path: |
+            dist/kirion-break-smith-1.0.0-rc.1.zip
+            dist/kirion-break-smith-1.0.0-rc.1.zip.sha256
+            dist/package-manifest.json
+            ci-qualification-report.json
+            ci-benchmark-report.json
+
+  reproducibility:
+    name: Cross-Platform Archive Reproducibility Gate
+    needs: qualify
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository with full history
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python 3.13
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Download all 6 matrix leg artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: matrix-artifacts
+          pattern: leg-*
+
+      - name: Verify bit-for-bit ZIP and per-file SHA-256 parity across all 6 OS x Python legs
+        shell: bash
+        run: |
+          python - <<'PY'
+          import hashlib
+          import json
+          from pathlib import Path
+          import sys
+
+          expected_legs = sorted(
+              f"leg-{os_name}-py{py_ver}"
+              for os_name in ("ubuntu-latest", "windows-latest")
+              for py_ver in ("3.11", "3.12", "3.13")
+          )
+          root = Path("matrix-artifacts")
+          found_legs = sorted(p.name for p in root.iterdir() if p.is_dir())
+          if found_legs != expected_legs:
+              raise SystemExit(f"Expected 6 matrix legs {expected_legs}, found {found_legs}")
+
+          zip_hashes = {}
+          per_file_tables = {}
+          tree_shas = set()
+
+          for leg in expected_legs:
+              leg_dir = root / leg / "dist"
+              zip_path = leg_dir / "kirion-break-smith-1.0.0-rc.1.zip"
+              sha_path = leg_dir / "kirion-break-smith-1.0.0-rc.1.zip.sha256"
+              manifest_path = leg_dir / "package-manifest.json"
+
+              raw = zip_path.read_bytes()
+              actual_sha = hashlib.sha256(raw).hexdigest()
+              recorded_sha = sha_path.read_text(encoding="utf-8").strip().split()[0]
+              manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+
+              if actual_sha != recorded_sha or actual_sha != manifest["package_sha256"]:
+                  raise SystemExit(f"Internal hash mismatch in {leg}")
+
+              zip_hashes[leg] = (actual_sha, len(raw))
+              per_file_tables[leg] = [(f["path"], f["bytes"], f["sha256"]) for f in manifest["files"]]
+              tree_shas.add(manifest["break_smith_tree_sha"])
+
+          unique_zips = set(zip_hashes.values())
+          unique_files = {tuple(v) for v in per_file_tables.values()}
+
+          print("Matrix ZIP checksums:")
+          for leg, (digest, size) in sorted(zip_hashes.items()):
+              print(f"  {leg}: {digest} ({size} bytes)")
+
+          if len(unique_zips) != 1:
+              raise SystemExit(f"Cross-platform ZIP reproducibility FAILED: {unique_zips}")
+          if len(unique_files) != 1:
+              raise SystemExit("Per-file SHA-256 table diverged across matrix legs")
+          if len(tree_shas) != 1:
+              raise SystemExit(f"break_smith_tree_sha diverged: {tree_shas}")
+
+          committed_sha = Path("dist/kirion-break-smith-1.0.0-rc.1.zip.sha256").read_text(encoding="utf-8").strip().split()[0]
+          ci_sha, ci_bytes = next(iter(unique_zips))
+          if ci_sha != committed_sha:
+              raise SystemExit(
+                  f"CI reproducible ZIP SHA-256 ({ci_sha}) differs from committed dist/.sha256 ({committed_sha})"
+              )
+
+          print(f"REPRODUCIBILITY VERIFIED: all 6 legs & committed dist/ match {ci_sha} ({ci_bytes} bytes)")
+          PY
+
+      - name: Verify canonical package under python -O
+        shell: bash
+        run: python -O scripts/verify_package.py
+
+      - name: Retain verified canonical ZIP and checksum artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: kirion-break-smith-1.0.0-rc.1-package
+          retention-days: 90
+          path: |
+            dist/kirion-break-smith-1.0.0-rc.1.zip
+            dist/kirion-break-smith-1.0.0-rc.1.zip.sha256
+            dist/package-manifest.json

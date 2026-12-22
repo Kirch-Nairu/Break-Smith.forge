@@ -117,7 +117,8 @@ def build_package(*, allow_dirty: bool = False) -> dict:
     with zipfile.ZipFile(zip_path, mode="w", compression=zipfile.ZIP_DEFLATED, compresslevel=9) as zf:
         for rel in expected:
             src = SOURCE_DIR / rel
-            raw = src.read_bytes()
+            # Normalize CRLF -> LF deterministically so Windows and Linux emit identical archive bytes
+            raw = src.read_bytes().replace(b"\r\n", b"\n")
             arcname = f"break-smith/{rel}"
             zinfo = zipfile.ZipInfo(filename=arcname, date_time=FIXED_ZIP_TIME)
             zinfo.compress_type = zipfile.ZIP_DEFLATED

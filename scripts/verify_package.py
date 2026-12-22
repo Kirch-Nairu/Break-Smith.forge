@@ -325,9 +325,9 @@ def verify_package(zip_path: Path, *, skip_git_custody: bool = False) -> dict:
         )
 
     try:
-        pkg_display = str(zip_path.resolve().relative_to(REPO_ROOT.resolve()))
+        pkg_display = zip_path.resolve().relative_to(REPO_ROOT.resolve()).as_posix()
     except ValueError:
-        pkg_display = str(zip_path)
+        pkg_display = zip_path.as_posix()
 
     return {
         "verified": True,
