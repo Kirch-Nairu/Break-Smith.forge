@@ -4,7 +4,7 @@
   "package_file": "kirion-break-smith-1.0.0-rc.1.zip",
   "package_bytes": 41600,
   "package_sha256": "27cad3bf23d999622d619ac10fe7929737089a205d43f5eab9a375751a7e5d75",
-  "source_commit_sha": "dc8345fcd4c50407e027ebb7188e87cb24062545",
+  "source_commit_sha": "8b244f38772edef09bc841e38bbceef2cb7be79c",
   "source_branch": "KIRCH-BREAK-SMITH-R1-COMMERCIALIZATION",
   "break_smith_tree_sha": "3c6a6c1c731e25047eed85d13c035de61b5b9981",
   "working_tree_dirty": false,
