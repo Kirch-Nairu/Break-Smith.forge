@@ -36,9 +36,14 @@ python benchmark/run_benchmark.py --mode break-smith --target session-token
 python -O scripts/verify_package.py
 ```
 
-## 3. Council Audit History
+## 3. Consolidated Closeout & Audit Packet
 
-See [COUNCIL_AUDIT_AND_REBUILD_REPORT.md](COUNCIL_AUDIT_AND_REBUILD_REPORT.md) for the complete unconcealed record of Round 1 (3 fresh-context seats), Rebuild 1, Round 2 Re-Review (3 fresh-context seats), Rebuild 2, and final Round 3 verification.
+- **Final Release-Readiness Dossier:** [RELEASE_READINESS_DOSSIER.md](RELEASE_READINESS_DOSSIER.md)
+- **Verification & Corrective-Loop Record:** [RELEASE_CANDIDATE_EVIDENCE.md](RELEASE_CANDIDATE_EVIDENCE.md)
+- **3-Round OperationForge Council Ledger:** [COUNCIL_AUDIT_AND_REBUILD_REPORT.md](COUNCIL_AUDIT_AND_REBUILD_REPORT.md)
+- **Licensing & Third-Party Provenance Audit:** [LICENSING_PROVENANCE_AUDIT.md](LICENSING_PROVENANCE_AUDIT.md)
+- **Proposed Commercial License (DRAFT):** [commercial/PROPOSED_COMMERCIAL_LICENSE.md](../../commercial/PROPOSED_COMMERCIAL_LICENSE.md)
+- **Agensi Listing & Visual Assets:** [commercial/AGENSI_LISTING.md](../../commercial/AGENSI_LISTING.md)
 
 ## 4. Required Engineer Decisions Before Commercial Release
 
